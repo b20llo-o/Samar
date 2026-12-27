@@ -12,7 +12,7 @@ export function Sky() {
   const st = useRef<THREE.PointsMaterial>(null); useFrame(({ clock }) => { if (st.current) st.current.opacity = sky.night * (0.85 + Math.sin(clock.elapsedTime * 1.3) * 0.1); });
   const p = sky.sunDir.clone().multiplyScalar(78);
   return <group><mesh material={m} renderOrder={-10}><sphereGeometry args={[90, 32, 20]} /></mesh>
-    <points geometry={stars}><pointsMaterial ref={st} vertexColors size={0.62} map={dot()} transparent depthWrite={false} fog={false} /></points>
+    <points geometry={stars}><pointsMaterial ref={st} vertexColors size={1.15} map={dot()} transparent depthWrite={false} fog={false} /></points>
     <sprite position={p} scale={sky.moon ? 5 : 7}><spriteMaterial map={sky.moon ? moon() : dot()} color={sky.moon ? "#fff" : sky.sun} transparent depthWrite={false} fog={false} opacity={Math.min(1, sky.sunI)} /></sprite>
     <sprite position={p} scale={sky.moon ? 19 : 32}><spriteMaterial map={dot()} color={sky.sun} transparent depthWrite={false} fog={false} opacity={0.3 * Math.min(1, sky.sunI)} blending={THREE.AdditiveBlending} /></sprite>
     <Clouds /></group>;
@@ -40,10 +40,10 @@ export function Lightning() {
   useFrame(({ clock }) => { if (!l.current) return; const t = clock.elapsedTime; if (t > next.current + 0.4) next.current = t + 7 + Math.random() * 14; const k = t - next.current; l.current.intensity = weather === "storm" && k > 0 && k < 0.35 ? (Math.sin(k * 60) > 0 ? 3 : 0.6) * (1 - k * 2.6) : 0; });
   return <directionalLight ref={l} position={[2, 8, -10]} color="#cfd8ff" intensity={0} />;
 }
-const ridge = (seed: number, col: string, snow: string | null, amp: number) => tex(`ridge${seed}${col}${snow}`, 1024, 256, (g, r) => { for (let i = 0; i < seed; i++) r(); const pts: [number, number][] = []; let y = 140; for (let x = 0; x <= 1024; x += 26) { y += (r() - 0.5) * amp; y = Math.max(28, Math.min(190, y)); pts.push([x, y]); } g.fillStyle = col; g.beginPath(); g.moveTo(0, 256); pts.forEach((p) => g.lineTo(...p)); g.lineTo(1024, 256); g.fill(); if (snow) { g.fillStyle = snow; pts.forEach(([x, q], i) => { if (i && i < pts.length - 1 && q <= pts[i - 1][1] && q <= pts[i + 1][1]) { g.beginPath(); g.moveTo(x, q); g.lineTo(x + 24, q + 34); g.lineTo(x + 9, q + 25); g.lineTo(x, q + 42); g.lineTo(x - 10, q + 27); g.lineTo(x - 24, q + 32); g.fill(); } }); } });
+const ridge = (seed: number, col: string, snow: string | null, amp: number) => tex(`ridge${seed}${col}${snow}`, 1024, 256, (g, r) => { for (let i = 0; i < seed; i++) r(); const pts: [number, number][] = []; let y = 140; for (let x = 0; x <= 1024; x += 26) { y += (r() - 0.5) * amp; y = Math.max(28, Math.min(190, y)); pts.push([x, y]); } const q = g.createLinearGradient(0, 60, 0, 256); q.addColorStop(0, col); q.addColorStop(1, "#eef2ff"); g.fillStyle = q; g.beginPath(); g.moveTo(0, 256); pts.forEach((p) => g.lineTo(...p)); g.lineTo(1024, 256); g.fill(); if (snow) { g.fillStyle = snow; pts.forEach(([x, q], i) => { if (i && i < pts.length - 1 && q <= pts[i - 1][1] && q <= pts[i + 1][1]) { g.beginPath(); g.moveTo(x, q); g.lineTo(x + 24, q + 34); g.lineTo(x + 9, q + 25); g.lineTo(x, q + 42); g.lineTo(x - 10, q + 27); g.lineTo(x - 24, q + 32); g.fill(); } }); } });
 /** سلاسل جبال تتلون بلون الأفق فتبدو بعيدة. */
 export function Mountains({ y = 0, z = -46, w = 150, snow = false }: { y?: number; z?: number; w?: number; snow?: boolean }) {
-  const { sky } = useEnv(); const c = (k: number) => new THREE.Color("#ffffff").lerp(sky.mid, k).multiplyScalar(1 - sky.night * 0.45);
+  const { sky } = useEnv(); const c = (k: number) => new THREE.Color("#ffffff").lerp(sky.mid, k + sky.night * 0.25).multiplyScalar(1 - sky.night * 0.62);
   return <group>{[[z, 26, 3, "#c3cfe8", 90, 0.6], [z + 11, 17, 9, "#a5b6d4", 70, 0.45], [z + 20, 9, 17, "#8fae9a", 46, 0.3]].map(([zz, h, s, col, amp, k], i) => <mesh key={i} position={[i * 9 - 8, y + (h as number) / 2 - 1.5, zz as number]} scale={[w, h as number, 1]}><planeGeometry /><meshBasicMaterial map={ridge(s as number, col as string, snow || i === 0 ? "#eef3fb" : null, amp as number)} color={c(k as number)} transparent alphaTest={0.4} fog={false} /></mesh>)}</group>;
 }
 export function Water({ p, s, c = "#3d6f9c", wave = 0.05 }: { p: V3; s: [number, number]; c?: string; wave?: number }) {
