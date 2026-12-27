@@ -1,0 +1,19 @@
+import { ACCESSORIES, BACKS, BEARDS, BOTTOMS, EYE_SHAPES, FRINGES, HEADS, OUTERS, SHOES, TOPS, randomCharacter, type CharacterSpec } from "@/engine/character/spec";
+import type { TaskOut } from "./ai-tasks";
+export const characterCatalogue = () => JSON.stringify({ fringe: FRINGES.map((x) => x.en), back: BACKS.map((x) => x.en), eyeShape: EYE_SHAPES.map((x) => x.en), beard: BEARDS.map((x) => x.en), top: TOPS.map((x) => x.id), bottom: BOTTOMS.map((x) => x.id), outer: OUTERS.map((x) => x.id), head: HEADS.map((x) => x.id), shoes: SHOES.map((x) => x.id), accessories: ACCESSORIES.map((x) => x.id) });
+const hex = (c: string, d: string) => (/^#[0-9a-f]{6}$/i.test(c) ? c : d), idx = (n: number, l: unknown[]) => (n >= 0 && n < l.length ? n : 0), id = (v: string, l: { id: string }[], d: string) => (l.some((x) => x.id === v) ? v : d), u = (n: number) => Math.max(0, Math.min(1, n));
+/** يحوّل جواب المحرك إلى مواصفات صالحة: كل قيمة خارج الكتالوج تعود إلى الأصل. */
+export function fromAi(r: TaskOut<"character">, b: CharacterSpec): CharacterSpec {
+  return { ...b, name: r.name.slice(0, 40) || b.name, sex: r.sex, age: u(r.age), skin: { ...b.skin, color: hex(r.skin, b.skin.color) }, hair: { ...b.hair, color: hex(r.hairColor, b.hair.color), tip: hex(r.hairTip, b.hair.tip), fringe: idx(r.fringe, FRINGES), back: idx(r.back, BACKS), length: u(r.hairLength) }, brows: { ...b.brows, color: hex(r.hairColor, b.brows.color) }, eyes: { ...b.eyes, color: hex(r.eyeColor, b.eyes.color), color2: "", shape: idx(r.eyeShape, EYE_SHAPES) }, beard: { ...b.beard, shape: r.sex === "male" ? idx(r.beard, BEARDS) : 0 }, top: { ...b.top, id: id(r.top, TOPS, "shirt"), color: hex(r.topColor, b.top.color) }, bottom: { ...b.bottom, id: id(r.bottom, BOTTOMS, "trousers"), color: hex(r.bottomColor, b.bottom.color) }, outer: { ...b.outer, id: id(r.outer, OUTERS, "none"), color: hex(r.outerColor, b.outer.color) }, head: { ...b.head, id: id(r.head, HEADS, "none"), color: hex(r.headColor, b.head.color) }, shoes: { ...b.shoes, id: id(r.shoes, SHOES, "loafers") }, accessories: r.accessories.filter((x) => ACCESSORIES.some((a) => a.id === x)).slice(0, 5) };
+}
+const COL: [RegExp, string][] = [[/أسود|سوداء|black|siyah/, "#22232b"], [/بني|brown|kahve/, "#5a3b2e"], [/أشقر|شقراء|blond|sarı/, "#d9b06a"], [/أحمر|حمراء|red|kızıl|kırmızı/, "#b5483f"], [/أزرق|زرقاء|blue|mavi/, "#4a7fa8"], [/أخضر|خضراء|green|yeşil/, "#4d6a5a"], [/أبيض|بيضاء|white|beyaz/, "#F7F7FF"], [/بنفسجي|purple|mor/, "#8B80D6"], [/وردي|pink|pembe/, "#e7a5b8"]];
+/** بديل محلي: يطابق أسماء القطع والألوان في الوصف بلغاته الثلاث. */
+export function characterFromWords(text: string, uid: string): CharacterSpec {
+  const q = text.toLowerCase(), c = randomCharacter(uid), has = (l: { ar: string; en: string; tr: string }) => [l.ar, l.en, l.tr].some((x) => q.includes(x.toLowerCase()) || q.includes(x.replace(/^ال/, "").toLowerCase()));
+  if (/رجل|شاب|ولد|فتى|\bman\b|boy|male|erkek|adam/.test(q)) c.sex = "male"; if (/فتاة|بنت|امرأة|شابة|girl|woman|female|kız|kadın/.test(q)) { c.sex = "female"; c.beard.shape = 0; }
+  const near = (w: RegExp) => { const i = q.search(w); if (i < 0) return; const s = q.slice(Math.max(0, i - 14), i + 28); return COL.find(([r]) => r.test(s))?.[1]; };
+  const h = near(/شعر|hair|saç/); if (h) { c.hair.color = c.brows.color = h; c.hair.tip = h; } const e = near(/عين|عيون|eye|göz/); if (e) c.eyes.color = e;
+  for (const [k, l] of [["top", TOPS], ["bottom", BOTTOMS], ["outer", OUTERS], ["head", HEADS], ["shoes", SHOES]] as const) { const f = l.find((x) => x.id !== "none" && has(x.name)); if (f) c[k] = { ...c[k], id: f.id }; }
+  if (/حجاب|محجبة|hijab|başört|tesettür/.test(q)) { c.head.id = "hijab"; c.top.id = "maxi"; } if (/نقاب|niqab|peçe/.test(q)) { c.head.id = "niqab"; c.outer.id = "abaya"; }
+  c.accessories = ACCESSORIES.filter((a) => has(a.name) || (a.id === "glasses" && /نظار|glass|gözlük/.test(q))).map((a) => a.id); return c;
+}

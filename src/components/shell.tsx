@@ -20,6 +20,8 @@ import { Btn, Modal, Toasts } from "./ui";
 const World = dynamic(() => import("@/engine/world/world"), { ssr: false });
 /** clear: المشهد هو الصفحة. none: للصفحة مشهدها الخاص فلا نُبقي سياقين لـ WebGL. */
 const CLEAR = new Set(["", "world", "session", "companion"]), NONE = new Set(["studio", "room", "life", "walk"]);
+/** صفحات للقراءة تُرسم على الخادم فورًا، فتراها محركات البحث. */
+const PUBLIC = new Set(["", "vision", "plans"]);
 export const usePlaying = () => { const [on, set] = useState(false); useEffect(() => { set(sound.playing); return sound.subscribe(() => set(sound.playing)); }, []); return on; };
 
 export function Shell({ children }: { children: React.ReactNode }) {
@@ -39,7 +41,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <Link href={`/${loc}`} className="flex items-center gap-2 font-display text-2xl leading-none"><Ember />{t(BRAND)}</Link>
       <div className="flex items-center gap-1.5"><MiniTimer hide={seg === "session"} />{MORE.map((m) => <Link key={m.href} href={`/${loc}${m.href}`} title={t(m.name)} aria-label={t(m.name)} className={clsx("hidden size-10 place-items-center rounded-xl lg:grid", is(m.href) ? "bg-white/12 text-amber" : "text-mist hover:bg-white/8 hover:text-moon")}><Icon n={m.icon} /></Link>)}<LangPick /></div>
     </header>
-    <main id="main" className={clsx("relative min-h-dvh", !landing && "pt-14 lg:ps-[88px]")}>{hydrated ? children : <div className="grid min-h-[70dvh] place-items-center text-mist" role="status"><span className="flex items-center gap-2"><Ember />{t("نشعل النار…", "Lighting the fire…", "Ateş yakılıyor…")}</span></div>}</main>
+    <main id="main" className={clsx("relative min-h-dvh", !landing && "pt-14 lg:ps-[88px]")}>{hydrated || PUBLIC.has(seg) ? children : <div className="grid min-h-[70dvh] place-items-center text-mist" role="status"><span className="flex items-center gap-2"><Ember />{t("نشعل النار…", "Lighting the fire…", "Ateş yakılıyor…")}</span></div>}</main>
     {!landing && <div className={clsx("fixed bottom-3 z-20 hidden transition-opacity duration-500 lg:block start-24 end-4", cinema && "opacity-0 hover:opacity-100 focus-within:opacity-100")}><SoundBar /></div>}
     {!landing && <nav aria-label={t("التنقل السفلي", "Bottom navigation", "Alt gezinme")} className={clsx("glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] lg:hidden", cinema && "opacity-15 focus-within:opacity-100")}>{["/world", "/session", "/desk", "/companion"].map((h) => NAV.find((n) => n.href === h)!).map((n) => <Link key={n.href} href={`/${loc}${n.href}`} aria-current={is(n.href) ? "page" : undefined} className={clsx("grid justify-items-center gap-0.5 py-2 text-[11px]", is(n.href) ? "text-amber" : "text-mist")}><Icon n={n.icon} s={20} />{t(n.name)}</Link>)}<button type="button" onClick={() => setMore(true)} className="grid justify-items-center gap-0.5 py-2 text-[11px] text-mist"><Icon n="LayoutGrid" s={20} />{t("المزيد", "More", "Daha")}</button></nav>}
     <Modal open={more} onClose={() => setMore(false)} title={t("كل الأقسام", "All sections", "Tüm bölümler")}><div className="grid grid-cols-3 gap-2">{[...NAV, ...MORE].map((n) => <Link key={n.href} href={`/${loc}${n.href}`} className="grid justify-items-center gap-1.5 rounded-xl bg-white/6 px-1 py-3 text-center text-xs"><Icon n={n.icon} s={21} className="text-amber" />{t(n.name)}</Link>)}</div><div className="mt-4"><SoundBar flat /></div></Modal>

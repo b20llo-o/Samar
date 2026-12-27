@@ -32,5 +32,5 @@ export function useT(): T {
 /** أرقام لاتينية في كل اللغات كما في الوصف المرجعي (2,000+ و50:00). */
 export const fmt = (n: number, loc: Locale, o?: Intl.NumberFormatOptions) =>
   new Intl.NumberFormat(loc === "tr" ? "tr" : "en", o).format(n);
-export const fmtDate = (d: number | Date, loc: Locale, o: Intl.DateTimeFormatOptions) =>
+export const fmtDate = (d: number | Date, loc: Locale, o: Intl.DateTimeFormatOptions = { day: "numeric", month: "long" }) =>
   new Intl.DateTimeFormat(loc === "ar" ? "ar-u-nu-latn-ca-gregory" : loc, o).format(d);
