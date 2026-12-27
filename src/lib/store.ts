@@ -1,0 +1,121 @@
+"use client";
+import { create } from "zustand";
+import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
+import { del, get, set as idbSet } from "idb-keyval";
+import type { Session, Counters } from "./rpg";
+import { dayKey } from "./rpg";
+import type { Card } from "./srs";
+import type { MapNode, Question } from "./study-text";
+import { DEFAULT_CHARACTER, type CharacterSpec } from "@/engine/character/spec";
+import { DEFAULT_MIX, type Mix } from "@/engine/sound/catalog";
+import type { WorldState } from "@/engine/world/types";
+import type { PlacedItem, RoomState } from "@/engine/room/types";
+
+export type Task = { id: string; title: string; project: string; done: boolean; doneAt?: number; due?: string; createdAt: number };
+export type CalEvent = { id: string; title: string; date: string; time?: string; kind: "exam" | "lecture" | "study" | "other"; done?: boolean };
+export type Note = { id: string; title: string; body: string; tags: string; updated: number };
+export type Deck = { id: string; name: string };
+export type MindMap = { id: string; title: string; nodes: MapNode[] };
+export type Habit = { id: string; name: string; days: string[] };
+export type Grade = { id: string; course: string; name: string; score: number; max: number; weight: number };
+export type Ref = { id: string; type: "article" | "book" | "web"; authors: string; title: string; year: string; source: string; url: string; topic: string };
+export type Exam = { id: string; title: string; questions: Question[]; results: { at: number; score: number }[] };
+export type Snippet = { id: string; name: string; lang: "js" | "html" | "python" | "sql" | "cpp"; code: string };
+export type Highlight = { id: string; page: number; text: string; comment: string; color: string; rects: [number, number, number, number][] };
+export type Book = { id: string; title: string; author: string; color: string; cover?: string; source: "upload" | "gutenberg" | "manual"; format?: "pdf" | "txt" | "epub"; url?: string; pages: number; page: number; status: "want" | "reading" | "done"; doneAt?: number; deadline?: string; notes: { id: string; text: string; at: number }[]; quotes: { id: string; text: string; page: number }[]; review?: string; rating?: number; summary?: string; highlights: Highlight[]; course?: string };
+export type Companion = { id: string; name: string; characterId: string; type: string; speech: string; interests: string; lang: string; specialty: string; chat: { role: "user" | "assistant"; text: string; at: number }[] };
+export type Plant = { id: string; kind: string; plantedAt: number; growth: number; slot: number };
+export type Pet = { id: string; kind: string; name: string; color: string; fed: number };
+export type Photo = { id: string; at: number; caption: string; place: string };
+export type Creation = { id: string; kind: string; name: string; data: unknown; at: number; license: string; published?: boolean };
+export type Settings = {
+  effects: "full" | "soft" | "simple"; realTime: boolean; occasions: string[]; dailyGoal: number; companionSilent: boolean;
+  reminders: boolean; shieldSites: string; aiContext: boolean; displayName: string; hideCharacter: boolean;
+};
+
+export type Data = {
+  settings: Settings; sessions: Session[]; tasks: Task[]; events: CalEvent[]; notes: Note[]; decks: Deck[]; cards: Card[]; reviews: number;
+  maps: MindMap[]; habits: Habit[]; grades: Grade[]; refs: Ref[]; exams: Exam[]; snippets: Snippet[]; goals: { id: string; text: string; done: boolean }[];
+  books: Book[]; mixes: { id: string; name: string; mix: Mix }[]; mix: Mix; characters: CharacterSpec[]; activeCharacter: string;
+  companions: Companion[]; activeCompanion?: string; room: RoomState; plants: Plant[]; pets: Pet[]; activePet?: string; photos: Photo[]; creations: Creation[];
+  faculty?: string; studentNo?: string; skills: string[]; world: WorldState; languageScore: Record<string, number>; giftsOpened: string[]; seenIntro: boolean;
+};
+type Listed = { [K in keyof Data]-?: Data[K] extends { id: string }[] ? K : never }[keyof Data] & keyof Data;
+type Items<K extends Listed> = NonNullable<Data[K]> extends (infer X)[] ? X : never;
+type Store = Data & {
+  hydrated: boolean;
+  set: (p: Partial<Data>) => void;
+  add: <K extends Listed>(k: K, x: Items<K>) => void;
+  patch: <K extends Listed>(k: K, id: string, p: Partial<Items<K>>) => void;
+  remove: (k: Listed, id: string) => void;
+  toggleTask: (id: string) => void;
+  finishSession: (s: Omit<Session, "id">) => void;
+  setSettings: (p: Partial<Settings>) => void;
+  setWorld: (p: Partial<WorldState>) => void;
+};
+
+export const uid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+const it = (id: string, kind: string, x: number, z: number, rot = 0, color?: string, wall?: boolean): PlacedItem => ({ id, kind, x, z, rot, color, floor: 0, wall });
+
+export const initial: Data = {
+  settings: { effects: "full", realTime: true, occasions: ["ramadan", "fitr", "adha", "winter", "spring", "newyear"], dailyGoal: 180, companionSilent: false, reminders: false, shieldSites: "", aiContext: false, displayName: "", hideCharacter: false },
+  sessions: [], tasks: [], events: [], notes: [], decks: [], cards: [], reviews: 0, maps: [], habits: [], grades: [], refs: [], exams: [], snippets: [], goals: [], books: [], mixes: [],
+  mix: DEFAULT_MIX, characters: [DEFAULT_CHARACTER], activeCharacter: DEFAULT_CHARACTER.id, companions: [],
+  room: { type: "room", floors: 1, size: 6, floorMat: "oak", wallMat: "plaster", windowKind: "wide", doorKind: "wood", items: [it("a", "desk", 0, -2, 0), it("b", "chair", 0, -1.1, 2), it("c", "bookshelf", -2.4, -2.5, 0), it("d", "bed", 2, 0.6, 0), it("e", "rug", 0, 0.6, 0), it("f", "plant", 2.5, -2.4, 0), it("g", "lamp", 0.6, -2.1, 0), it("h", "wallclock", -1, -3, 0, undefined, true), it("i", "calendar", 1.6, -3, 0, undefined, true), it("j", "board", -3, 0, 1, undefined, true)] },
+  plants: [], pets: [], photos: [], creations: [], skills: [], languageScore: {}, giftsOpened: [], seenIntro: false,
+  world: { place: "camp", hour: 21, season: "summer", weather: "clear", windowOpen: false, fire: true, lamps: 0.8, people: 0.6, cam: 0 },
+};
+
+// IndexedDB بدل localStorage لأن الملاحظات والكتب تتجاوز حد 5MB
+const idb: StateStorage = {
+  getItem: async (k) => (await get<string>(k)) ?? null,
+  setItem: (k, v) => idbSet(k, v),
+  removeItem: (k) => del(k),
+};
+
+export const useStore = create<Store>()(
+  persist(
+    (set) => ({
+      ...initial,
+      hydrated: false,
+      set: (p) => set(p),
+      add: (k, x) => set((s) => ({ [k]: [...(s[k] as { id: string }[]), x] }) as unknown as Partial<Store>),
+      patch: (k, id, p) => set((s) => ({ [k]: (s[k] as { id: string }[]).map((x) => (x.id === id ? { ...x, ...p } : x)) }) as unknown as Partial<Store>),
+      remove: (k, id) => set((s) => ({ [k]: (s[k] as { id: string }[]).filter((x) => x.id !== id) }) as unknown as Partial<Store>),
+      toggleTask: (id) =>
+        set((s) => {
+          const t = s.tasks.find((x) => x.id === id);
+          if (!t) return {};
+          const done = !t.done;
+          return { tasks: s.tasks.map((x) => (x.id === id ? { ...x, done, doneAt: done ? Date.now() : undefined } : x)), plants: grow(s.plants, done ? 8 : -8) };
+        }),
+      finishSession: (x) => set((s) => ({ sessions: [...s.sessions, { ...x, id: uid() }], plants: grow(s.plants, x.minutes / 5) })),
+      setSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
+      setWorld: (p) => set((s) => ({ world: { ...s.world, ...p } })),
+    }),
+    {
+      name: "samar",
+      version: 1,
+      storage: createJSONStorage(() => idb),
+      partialize: (s) => { const { hydrated: _h, ...rest } = s; void _h; return rest; },
+      merge: (saved, cur) => {
+        const v = (saved ?? {}) as Partial<Data>;
+        return { ...cur, ...v, settings: { ...cur.settings, ...v.settings }, world: { ...cur.world, ...v.world } };
+      },
+      onRehydrateStorage: () => () => useStore.setState({ hydrated: true }),
+      skipHydration: true,
+    },
+  ),
+);
+const grow = (p: Plant[], by: number) => p.map((x) => ({ ...x, growth: Math.max(0, Math.min(100, x.growth + by)) }));
+
+export const counters = (s: Data): Counters => ({
+  tasksDone: s.tasks.filter((t) => t.done).length,
+  tasksOnTime: s.tasks.filter((t) => t.done && (!t.due || dayKey(t.doneAt ?? 0) <= t.due)).length,
+  tasksTotal: s.tasks.length, reviews: s.reviews, booksDone: s.books.filter((b) => b.status === "done").length,
+  exams: s.exams.reduce((a, e) => a + e.results.length, 0), notes: s.notes.length, maps: s.maps.length,
+  creations: s.creations.length + s.characters.length - 1 + s.mixes.length,
+});
+export const pickData = (s: Data): Data => Object.fromEntries((Object.keys(initial) as (keyof Data)[]).map((k) => [k, s[k]])) as Data;
+/** ملفات المستخدم (كتب، صور) تُحفظ منفصلة عن الحالة. */
+export const blobs = { put: (id: string, b: Blob) => idbSet(`blob:${id}`, b), get: (id: string) => get<Blob>(`blob:${id}`), del: (id: string) => del(`blob:${id}`) };

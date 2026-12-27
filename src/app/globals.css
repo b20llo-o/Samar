@@ -1,0 +1,42 @@
+@import "tailwindcss";
+@import "@fontsource/aref-ruqaa/400.css";
+@import "@fontsource/aref-ruqaa/700.css";
+@import "@fontsource-variable/readex-pro/index.css";
+
+@theme {
+  --color-midnight: #0d111c;
+  --color-night: #1b2235;
+  --color-lavender: #8b80d6;
+  --color-amber: #f5c26b;
+  --color-moon: #f7f7ff;
+  --color-mist: #aab0c6;
+  --color-line: rgb(170 176 198 / 0.16);
+  --color-rose: #ee8f8f;
+  --color-leaf: #8fce9b;
+  --font-sans: "Readex Pro Variable", system-ui, sans-serif;
+  --font-display: "Aref Ruqaa", "Readex Pro Variable", serif;
+  --ease-samar: cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+@layer base {
+  html { background: var(--color-midnight); color: var(--color-moon); color-scheme: dark; scrollbar-color: #39415c transparent; }
+  body { font-family: var(--font-sans); font-size: 15px; line-height: 1.75; font-weight: 350; min-height: 100dvh; overflow-x: hidden; }
+  h1, h2 { font-family: var(--font-display); font-weight: 400; line-height: 1.35; text-wrap: balance; }
+  h3 { font-weight: 550; }
+  button, select, summary, [role="button"] { cursor: pointer; }
+  button:disabled { cursor: not-allowed; opacity: 0.45; }
+  :focus-visible { outline: 2px solid var(--color-amber); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: rgb(139 128 214 / 0.5); }
+  input[type="range"] { accent-color: var(--color-amber); }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--color-lavender); width: 17px; height: 17px; }
+}
+@layer components {
+  .glass { background: rgb(19 25 41 / 0.72); backdrop-filter: blur(18px) saturate(1.25); border: 1px solid var(--color-line); }
+  .panel { background: rgb(22 28 46 / 0.78); border: 1px solid var(--color-line); border-radius: 16px; }
+  .field { background: rgb(9 12 21 / 0.6); border: 1px solid rgb(170 176 198 / 0.24); border-radius: 10px; padding: 0.5rem 0.75rem; width: 100%; color: var(--color-moon); }
+  .field::placeholder { color: #8088a3; }
+  .field:focus { outline: 2px solid var(--color-lavender); outline-offset: 0; }
+  textarea.field { min-height: 6rem; resize: vertical; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
+[data-effects="simple"] .glass, [data-effects="simple"] .panel { backdrop-filter: none; background: #161c2e; }
+[data-effects="simple"] * { animation: none !important; transition: none !important; }
