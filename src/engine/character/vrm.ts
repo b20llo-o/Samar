@@ -13,6 +13,8 @@ export async function exportVRM(spec: CharacterSpec, author: string): Promise<Bl
   const ex = new GLTFExporter(); ex.register(((w: Writer) => ({ afterParse() { const humanBones: Record<string, { node: number }> = {}; a.bones.forEach((b) => { const n = w.nodeMap.get(b), v = VRM_BONES[b.name as keyof typeof VRM_BONES]; if (n !== undefined && v) humanBones[v] = { node: n }; }); w.extensionsUsed.VRMC_vrm = true; (w.json.extensions as Record<string, unknown> | undefined) ??= {}; (w.json.extensions as Record<string, unknown>).VRMC_vrm = { specVersion: "1.0", meta: { name: spec.name || "Samar", version: "1", authors: [author || "Samar"], licenseUrl: "https://vrm.dev/licenses/1.0/", avatarPermission: "onlyAuthor", commercialUsage: "personalNonProfit", creditNotation: "required", modification: "prohibited" }, humanoid: { humanBones } }; } })) as never);
   const out = (await ex.parseAsync(a.group, { binary: true })) as ArrayBuffer; swapped.forEach((m) => m.dispose()); a.dispose(); return new Blob([out], { type: "model/gltf-binary" });
 }
+/** ملف النموذج الجاهز كما نشره صانعه. */
+export const modelFile = async (id: string) => new Response((await fetch(`/models/${id}.bin`)).body!.pipeThrough(new DecompressionStream("gzip"))).blob();
 /** يقرأ VRM أو GLB من ملف المستخدم، ويعيد المشهد ومعلومات الترخيص. */
 export async function loadModel(data: ArrayBuffer): Promise<{ scene: THREE.Object3D; vrm?: VRM; meta?: { name?: string; authors?: string[]; license?: string } }> {
   const l = new GLTFLoader(); l.register((p) => new VRMLoaderPlugin(p)); const g = await l.parseAsync(data, ""), vrm = g.userData.vrm as VRM | undefined;

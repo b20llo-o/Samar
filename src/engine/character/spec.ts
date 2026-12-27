@@ -1,4 +1,5 @@
 import { l, type L } from "@/lib/i18n";
+import type { Look } from "./models";
 
 export type ArtStyle = "retro" | "modern" | "chibi" | "manga" | "pixel" | "3d";
 export type Garment = { id: string; color: string; color2: string; pattern: string };
@@ -18,6 +19,8 @@ export type CharacterSpec = {
   motion: { walk: number; sit: number; gesture: number };
   top: Garment; bottom: Garment; outer: Garment; head: Garment; shoes: Garment;
   accessories: string[]; accent: string;
+  /** نموذج أنمي جاهز. يُختار تلقائيًا إن غاب، و"drawn" للشخصية المفصّلة يدويًا. */
+  model?: string; look?: Look;
 };
 const g = (id: string, color = "#ffffff", color2 = "#8B80D6", pattern = "plain"): Garment => ({ id, color, color2, pattern });
 
@@ -32,7 +35,7 @@ export const DEFAULT_CHARACTER: CharacterSpec = {
   hair: { fringe: 2, back: 3, side: 1, extra: 0, length: 0.45, density: 0.6, color: "#3b2a33", tip: "#6a4350" },
   beard: { shape: 0, density: 0.6 }, voice: { pitch: 1.1, rate: 1, lang: "ar" }, motion: { walk: 0, sit: 0, gesture: 0 },
   top: g("shirt", "#f2ead9", "#c9b48c"), bottom: g("pleated-long", "#39456b", "#8B80D6"), outer: g("cardigan", "#4d6a5a", "#F5C26B"), head: g("none"), shoes: g("loafers", "#5a3a2c"),
-  accessories: [], accent: "#F5C26B",
+  accessories: [], accent: "#F5C26B", model: "hana", look: { skirt: "#39456b" },
 };
 
 export const FRINGES: L[] = [l("بلا غرة", "None", "Kâkülsüz"), l("مستقيمة", "Straight", "Düz"), l("مائلة", "Swept", "Yana taralı"), l("مفروقة", "Curtain", "Ortadan ayrık"), l("شائكة", "Spiky", "Dikenli"), l("خفيفة", "Wispy", "Seyrek"), l("بين العينين", "Between eyes", "Göz arası"), l("كثيفة طويلة", "Long heavy", "Uzun gür"), l("مرفوعة", "Swept back", "Geriye taralı"), l("نصف مغطاة", "Over one eye", "Tek göz üstü")];
@@ -137,7 +140,7 @@ export function randomCharacter(id: string, r: () => number = Math.random): Char
   const mk = (list: Item[]) => ({ id: pick(list, r).id, color: pick(CLOTH_COLORS, r), color2: pick(CLOTH_COLORS, r), pattern: r() < 0.65 ? "plain" : pick(PATTERNS, r).id });
   const heads = sex === "male" ? ["fez", "turban", "beanie", "cap", "ghutra", "beret"] : ["hijab", "shayla", "beret", "beanie", "straw"];
   return {
-    ...DEFAULT_CHARACTER, id, name: "", sex, age: 0.2 + r() * 0.6, body: { height: r(), build: r(), shoulders: r(), limbs: r() }, skin: { color: pick(SKINS, r), freckles: r() < 0.2 ? r() : 0, moles: r() < 0.2 ? 1 : 0 },
+    ...DEFAULT_CHARACTER, model: undefined, look: undefined, id, name: "", sex, age: 0.2 + r() * 0.6, body: { height: r(), build: r(), shoulders: r(), limbs: r() }, skin: { color: pick(SKINS, r), freckles: r() < 0.2 ? r() : 0, moles: r() < 0.2 ? 1 : 0 },
     face: { jaw: r(), cheeks: r(), chin: r(), forehead: r() }, eyes: { shape: Math.floor(r() * EYE_SHAPES.length), size: 0.35 + r() * 0.5, color: pick(EYE_COLORS, r), color2: "", iris: r() < 0.75 ? 0 : Math.floor(r() * IRISES.length), lashes: sex === "male" ? r() * 0.35 : 0.4 + r() * 0.6, tilt: r() },
     brows: { thick: sex === "male" ? 0.5 + r() * 0.5 : r() * 0.6, arch: r(), color: hair }, mouth: { width: r(), full: r(), smile: 0.3 + r() * 0.7 }, nose: { shape: Math.floor(r() * 3), size: r() },
     hair: { fringe: Math.floor(r() * FRINGES.length), back: sex === "male" ? pick([1, 1, 2, 2, 5, 13], r) : 1 + Math.floor(r() * (BACKS.length - 1)), side: Math.floor(r() * SIDES.length), extra: r() < 0.65 ? 0 : Math.floor(r() * EXTRAS.length), length: 0.2 + r() * 0.7, density: 0.4 + r() * 0.5, color: hair, tip: r() < 0.6 ? hair : pick(HAIR_COLORS, r) },

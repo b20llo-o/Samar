@@ -9,7 +9,7 @@ import { useStore } from "./store";
 import { useTimer } from "./timer";
 
 /** ما تطلبه الصفحة من المشهد الخلفي، دون أن تغيّر عالم المستخدم المحفوظ. */
-export const useStage = create<{ over: Partial<WorldState> | null; act: { pose?: Pose; ex?: Expression; matePose?: Pose; mateEx?: Expression } | null; canvas: HTMLCanvasElement | null; hud: boolean }>(() => ({ over: null, act: null, canvas: null, hud: true }));
+export const useStage = create<{ over: Partial<WorldState> | null; act: { pose?: Pose; ex?: Expression; matePose?: Pose; mateEx?: Expression; talk?: boolean } | null; canvas: HTMLCanvasElement | null; hud: boolean }>(() => ({ over: null, act: null, canvas: null, hud: true }));
 export const hourNow = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 /** يربط ساعة العالم بساعة المستخدم حين يفعّل ذلك. */
 export function useWorld(): WorldState {
@@ -27,7 +27,7 @@ export function useCast(place: string): { me?: CastMember; mates: CastMember[] }
     const spec = chars.find((c) => c.id === active) ?? chars[0], idle: Pose = place === "camp" ? "warm" : "listen";
     const now = (k: number): { pose: Pose; expression: Expression } => phase === "done" ? { pose: "celebrate", expression: "laugh" } : phase === "break" || pausedLeft !== null ? { pose: "drink", expression: "happy" } : phase === "focus" ? { pose: place === "camp" ? "read" : (["write", "read", "write", "think"] as Pose[])[(beat + k) % 4], expression: "focus" } : { pose: (beat + k) % 3 === 2 ? "read" : idle, expression: "happy" };
     const order = [...comps].sort((a, b) => Number(b.id === cur) - Number(a.id === cur));
-    const mates = order.flatMap((c, i) => { const s = chars.find((x) => x.id === c.characterId); if (!s) return []; const n = now(i + 1); return [{ spec: s, pose: i === 0 && act?.matePose ? act.matePose : silent ? "read" as Pose : n.pose, expression: i === 0 && act?.mateEx ? act.mateEx : silent ? "neutral" as Expression : n.expression }]; });
+    const mates = order.flatMap((c, i) => { const s = chars.find((x) => x.id === c.characterId); if (!s) return []; const n = now(i + 1); return [{ spec: s, pose: i === 0 && act?.matePose ? act.matePose : silent ? "read" as Pose : n.pose, expression: i === 0 && act?.mateEx ? act.mateEx : silent ? "neutral" as Expression : n.expression, talking: i === 0 && !!act?.talk }]; });
     const g = phase === "done" && sig?.length ? sig[si % sig.length] : null, m = g ? { pose: g.pose, expression: g.ex } : now(0); return { me: hide || !spec ? undefined : { spec, pose: act?.pose ?? m.pose, expression: act?.ex ?? m.expression }, mates };
   }, [chars, active, comps, cur, hide, silent, phase, pausedLeft, act, beat, place, sig, si]);
 }

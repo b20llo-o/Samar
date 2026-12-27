@@ -1,6 +1,5 @@
 "use client";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { OrbitControls } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
@@ -9,6 +8,7 @@ import type { Expression } from "../character/face";
 import type { Pose } from "../character/poses";
 import { Actor, Box, EnvCtx, type Env, type V3 } from "../world/kit";
 import { PetModel } from "../world/decor";
+import { Cinema } from "../world/cinema";
 import { skyAt } from "../world/sky";
 import type { WorldState } from "../world/types";
 import type { Pet } from "@/lib/store";
@@ -25,7 +25,7 @@ export default function RoomScene(p: Props) {
       {Array.from({ length: room.floors }, (_, f) => (all || f === floor) && <group key={f} position={[0, all ? f * (H + 0.16) : 0, 0]}><Storey {...p} f={f} drag={drag} active={!all && p.edit} /></group>)}
       {!all && <Drag {...p} drag={drag} />}</EnvCtx.Provider>
     <View size={room.size} all={all} floors={room.floors} drag={drag} />
-    {effects === "full" && <EffectComposer multisampling={4}><Bloom mipmapBlur intensity={0.45} luminanceThreshold={0.86} luminanceSmoothing={0.2} /><Vignette offset={0.3} darkness={0.45} /></EffectComposer>}
+    {effects === "full" && <Cinema night={s.night} />}
   </Canvas>;
 }
 function View({ size, all, floors, drag }: { size: number; all: boolean; floors: number; drag: React.RefObject<string | null> }) {

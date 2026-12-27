@@ -1,12 +1,12 @@
 "use client";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Bloom, EffectComposer, Vignette } from "@react-three/postprocessing";
 import { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { sound } from "../sound/engine";
 import type { CharacterSpec } from "../character/spec";
 import type { Pose } from "../character/poses";
 import type { Expression } from "../character/face";
+import { Cinema } from "./cinema";
 import { placeOf } from "./places";
 import { SCENES, SEATS } from "./scenes";
 import { Actor, EnvCtx, type Env } from "./kit";
@@ -14,7 +14,7 @@ import { Lightning, Sky } from "./outdoors";
 import { skyAt } from "./sky";
 import type { WorldState } from "./types";
 
-export type CastMember = { spec: CharacterSpec; pose: Pose; expression?: Expression };
+export type CastMember = { spec: CharacterSpec; pose: Pose; expression?: Expression; talking?: boolean };
 type Props = { state: WorldState; me?: CastMember; mates?: CastMember[]; effects?: "full" | "soft" | "simple"; frozen?: boolean; canvasRef?: (c: HTMLCanvasElement) => void; onReady?: () => void; interactive?: boolean; drift?: number; children?: React.ReactNode };
 
 /** المشهد الحي. لا يُحمَّل من العالم إلا المكان الحالي. */
@@ -31,11 +31,11 @@ export default function World({ state, me, mates = [], effects = "full", frozen,
       <directionalLight position={[-2, 3.5, 6]} color={s.night > 0.5 ? "#b8b4e8" : "#fff0dc"} intensity={inside ? 0.75 + (1 - s.night) * 0.5 : 0.5 + (1 - s.night) * 1.0} />
       <Lightning /><Scene key={state.place} />
       {me && <Actor spec={me.spec} p={seats.me.p} r={seats.me.r} pose={me.pose} expression={me.expression} quality={effects === "simple" ? "low" : "high"} />}
-      {mates.slice(0, seats.mates.length).map((m, i) => <Actor key={m.spec.id + i} spec={m.spec} p={seats.mates[i].p} r={seats.mates[i].r} pose={m.pose} expression={m.expression} quality={effects === "full" ? "high" : "low"} />)}
+      {mates.slice(0, seats.mates.length).map((m, i) => <Actor key={m.spec.id + i} spec={m.spec} p={seats.mates[i].p} r={seats.mates[i].r} pose={m.pose} expression={m.expression} talking={m.talking} quality={effects === "full" ? "high" : "low"} />)}
       {children}
     </Suspense></EnvCtx.Provider>
     <Rig cams={place.cams} cam={state.cam} interactive={interactive} drift={effects === "simple" ? 0 : drift} />
-    {effects === "full" && <EffectComposer multisampling={4}><Bloom mipmapBlur intensity={0.55} luminanceThreshold={0.82} luminanceSmoothing={0.2} /><Vignette offset={0.25} darkness={0.55} /></EffectComposer>}
+    {effects === "full" && <Cinema night={s.night} focus={[seats.me.p[0], seats.me.p[1] + 0.75, seats.me.p[2]]} range={state.cam === 2 || state.cam === 3 ? 16 : 6.5} bokeh={1.7} />}
   </Canvas>;
 }
 /** كاميرا سينمائية: انتقال ناعم بين الزوايا، وتقريب بالعجلة، وميل مع المؤشر. وهي أذن المستمع أيضًا. */

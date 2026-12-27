@@ -3,10 +3,12 @@ import { useFrame } from "@react-three/fiber";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { AnimeCharacter } from "../character/character";
+import { AnimeActor } from "../character/rig";
 import { randomCharacter, type CharacterSpec } from "../character/spec";
 import type { Pose } from "../character/poses";
 import type { Expression } from "../character/face";
 import { ramp } from "../character/geo";
+import { PinePaint, TreePaint } from "./paint";
 import type { WorldState } from "./types";
 import type { SkyColors } from "./sky";
 
@@ -45,6 +47,10 @@ export function toonTex(key: string, w: number, h: number, draw: (g: CanvasRende
 }
 export const wood = (base: string, dark: string, rep: [number, number] = [3, 3]) => toonTex(`wood${base}${rep}`, 256, 256, (g, r) => { g.fillStyle = base; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 4; i++) { g.globalAlpha = 0.12 + r() * 0.16; g.fillStyle = r() > 0.5 ? dark : "#fff3d8"; g.fillRect(i * 64, 0, 64, 256); g.globalAlpha = 0.25; g.strokeStyle = dark; for (let k = 0; k < 5; k++) { const x = i * 64 + 8 + r() * 48; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + r() * 10, 80, x - r() * 10, 170, x, 256); g.stroke(); } g.globalAlpha = 0.85; g.fillStyle = dark; g.fillRect(i * 64, 0, 3, 256); g.fillRect(i * 64, r() * 256, 64, 3); } g.globalAlpha = 1; }, { rep });
 
+export const bark = (c = "#6b4a36") => toonTex(`bark${c}`, 256, 256, (g, r) => { g.fillStyle = c; g.fillRect(0, 0, 256, 256); g.lineCap = "round"; for (let i = 0; i < 260; i++) { const x = r() * 256, y = r() * 256; g.globalAlpha = 0.18 + r() * 0.3; g.strokeStyle = r() > 0.55 ? "#2b1c1c" : "#c79a72"; g.lineWidth = 1 + r() * 4; g.beginPath(); g.moveTo(x, y); g.bezierCurveTo(x + r() * 8 - 4, y + 18, x + r() * 8 - 4, y + 34, x + r() * 6 - 3, y + 30 + r() * 46); g.stroke(); } g.globalAlpha = 1; });
+export const rings = () => toonTex("rings", 128, 128, (g, r) => { g.fillStyle = "#c99b6d"; g.fillRect(0, 0, 128, 128); for (let i = 1; i < 11; i++) { g.strokeStyle = i % 2 ? "#8f6242" : "#e0b98a"; g.globalAlpha = 0.6; g.lineWidth = 1.5 + r() * 1.5; g.beginPath(); g.ellipse(64, 64, i * 6, i * 6 - r() * 3, r(), 0, 7); g.stroke(); } g.globalAlpha = 1; });
+export const Log = ({ p, r, t = 0.17, h = 1.05 }: { p: V3; r?: V3; t?: number; h?: number }) => <group position={p} rotation={r}><Cyl t={t} h={h} n={18} m={bark()} />{[-1, 1].map((k) => <Cyl key={k} p={[0, k * (h / 2 + 0.003), 0]} t={t * 0.9} h={0.012} n={18} m={rings()} />)}</group>;
+
 export type Inst = { p: V3; s: V3; c: string; r?: V3 };
 export function Instances({ items, geo = BOX, glow = 0 }: { items: Inst[]; geo?: THREE.BufferGeometry; glow?: number }) {
   const ref = useRef<THREE.InstancedMesh>(null);
@@ -67,12 +73,13 @@ export function Shelf({ p, r, w = 1.2, h = 2.1, n = 5, c = "#5a3b2e", seed = 5, 
 /** لهب متحرك بمظلل ضوضاء. */
 export function Fire({ p, s = 1, on = true }: { p: V3; s?: number; on?: boolean }) {
   const light = useRef<THREE.PointLight>(null), g = useRef<THREE.Group>(null), k = useRef(on ? 1 : 0);
-  const mat = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 1 } }, vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `varying vec2 u;uniform float t,k;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  void main(){vec2 p=vec2(u.x*2.-1.,u.y);float q=n(vec2(p.x*2.5,p.y*2.4-t*2.1))*.6+n(vec2(p.x*5.5,p.y*5.-t*3.6))*.4;p.x+=(q-.5)*.55*p.y;float w=.62*(1.-pow(p.y,1.15))*smoothstep(-.02,.2,p.y+.06);float d=1.-smoothstep(w*.35,w,abs(p.x));float f=d*smoothstep(1.,.1,p.y+q*.55);f*=k;float s=step(.12,f)*.8+step(.38,f)*.15+step(.66,f)*.05;vec3 c=mix(vec3(1.,.36,.08),vec3(1.,.7,.22),step(.38,f));c=mix(c,vec3(1.,.96,.75),step(.66,f));gl_FragColor=vec4(c*1.05,s);}` }), []);
+  const mat = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 1 } }, vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `varying vec2 u;uniform float t,k;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+  float T(vec2 p,float o,float w,float hh){float s=n(vec2(o*7.+p.y*2.6-t*2.3,o*3.))-.5;p.x-=o*(1.-p.y*.6)+s*.5*p.y;float y=p.y/hh;float r=w*pow(max(0.,1.-y),.72)*smoothstep(-.12,.24,y+.02);r*=.82+.4*n(vec2(p.x*6.+o*9.,p.y*6.-t*4.2));return y>1.?-1.:1.-abs(p.x)/max(r,.001);}
+  void main(){vec2 p=vec2(u.x*2.-1.,u.y);float g=.86+.14*sin(t*5.),f=max(T(p,0.,.42,.96*g),max(T(p,-.3,.24,.62+.1*sin(t*3.7)),T(p,.29,.26,.7+.12*sin(t*4.3+1.))));float i=max(T(p,.02,.27,.66*g),max(T(p,-.24,.13,.38),T(p,.23,.14,.44))),q=T(p,0.,.17,.38*g);float s=smoothstep(0.,.22,f)*k;vec3 c=mix(vec3(.95,.2,.04),vec3(1.,.5,.1),smoothstep(0.,.55,f));c=mix(c,vec3(1.,.76,.26),smoothstep(0.,.3,i));c=mix(c,vec3(1.,.96,.74),smoothstep(0.,.45,q));gl_FragColor=vec4(c*1.12,s*(.78+.22*(1.-p.y)));}` }), []);
   useEffect(() => () => mat.dispose(), [mat]);
   const seed = useMemo(() => Math.random() * 100, []);
   useFrame(({ clock, camera }, dt) => { const t = clock.elapsedTime + seed; k.current += ((on ? 1 : 0) - k.current) * Math.min(1, dt * 1.6); mat.uniforms.t.value = t; mat.uniforms.k.value = k.current; if (light.current) light.current.intensity = k.current * s * (5.2 + Math.sin(t * 9) * 0.5 + Math.sin(t * 23.7) * 0.4 + Math.sin(t * 3.1) * 0.5); if (g.current) { const w = g.current.getWorldPosition(new THREE.Vector3()); g.current.rotation.y = Math.atan2(camera.position.x - w.x, camera.position.z - w.z); } });
-  return <group position={p}><group ref={g} renderOrder={5}><mesh material={mat} geometry={PLANE} position={[0, 0.46 * s, 0]} scale={[0.95 * s, 1.0 * s, 1]} /><mesh material={mat} geometry={PLANE} position={[0.05, 0.3 * s, 0.05]} scale={[-0.65 * s, 0.7 * s, 1]} /></group><pointLight ref={light} position={[0, 0.65 * s, 0.25]} color="#ff9a4a" distance={11} decay={1.7} />
+  return <group position={p}><group ref={g} renderOrder={5}><mesh material={mat} geometry={PLANE} position={[0, 0.46 * s, 0]} scale={[0.95 * s, 1.0 * s, 1]} /><mesh material={mat} geometry={PLANE} position={[0.05, 0.3 * s, 0.05]} scale={[-0.65 * s, 0.7 * s, 1]} /><Glow p={[0, 0.42 * s, -0.05]} s={2.6 * s} c="#ff8a3c" o={on ? 0.42 : 0} /></group><pointLight ref={light} position={[0, 0.65 * s, 0.25]} color="#ff9a4a" distance={11} decay={1.7} />
     {[0, 1, 2, 3].map((i) => <Cyl key={i} p={[Math.cos(i * 1.57) * 0.1 * s, 0.06 * s, Math.sin(i * 1.57) * 0.1 * s]} r={[1.35, 0, i * 1.57 + 0.8]} t={0.045 * s} h={0.5 * s} n={7} c={on ? "#5e3420" : "#3b2a24"} />)}</group>;
 }
 export function Embers({ p, n = 40, spread = 0.4, h = 3, on = true, c = "#ffb35a", size = 0.03 }: { p: V3; n?: number; spread?: number; h?: number; on?: boolean; c?: string; size?: number }) {
@@ -96,17 +103,20 @@ export function Plant({ p, s = 1, c = "#4f7d55", pot = "#b9694a", seed = 3 }: { 
   const L = useMemo(() => { const r = seeded(seed * 97); return Array.from({ length: 12 }, () => ({ a: r() * 6.28, t: 0.35 + r() * 0.75, l: 0.16 + r() * 0.16 })); }, [seed]);
   return <group position={p} scale={s}><Cyl p={[0, 0.09, 0]} t={0.11} b={0.075} h={0.18} c={pot} /><group ref={ref} position={[0, 0.18, 0]}>{L.map((x, i) => <group key={i} rotation={[0, x.a, 0]}><Ball p={[Math.sin(x.t) * x.l, Math.cos(x.t) * x.l + 0.04, 0]} r={[0, 0, -x.t + 0.1]} s={[0.035, x.l * 0.85, 0.012]} c={i % 3 ? c : "#76a765"} /></group>)}</group></group>;
 }
-export function Pine({ p, s = 1, snow }: { p: V3; s?: number; snow?: boolean }) { const cs = snow ? ["#dfe9f5", "#c5d5e8", "#a9bfd6"] : ["#2f5a4a", "#3a6b54", "#28493f"]; return <group position={p} scale={s}><Cyl p={[0, 0.35, 0]} t={0.09} b={0.13} h={0.8} n={7} c="#4a3428" />{[0, 1, 2].map((i) => <Cyl key={i} p={[0, 1.0 + i * 0.62, 0]} t={0.02} b={0.85 - i * 0.22} h={1.05} n={9} c={cs[i]} />)}</group>; }
-export function Tree({ p, s = 1, season }: { p: V3; s?: number; season: string }) { const c = { spring: ["#f3b6cd", "#f8d0dd"], summer: ["#5f9a5c", "#7fb56f"], autumn: ["#d98a4e", "#e8b05c"], winter: ["#d5e0ee", "#eef4fb"] }[season]!; return <group position={p} scale={s}><Cyl p={[0, 0.6, 0]} t={0.07} b={0.12} h={1.3} n={7} c="#5d4132" /><Ball p={[0, 1.65, 0]} s={[0.75, 0.6, 0.75]} c={c[0]} /><Ball p={[0.45, 1.4, 0.2]} s={[0.5, 0.42, 0.5]} c={c[1]} /><Ball p={[-0.45, 1.45, 0.1]} s={[0.5, 0.42, 0.5]} c={c[0]} /></group>; }
+export function Pine({ p, s = 1, snow }: { p: V3; s?: number; snow?: boolean }) { const { sky } = useEnv(); return <PinePaint p={p} s={s} snow={snow} sky={sky} />; }
+export function Tree({ p, s = 1, season }: { p: V3; s?: number; season: string }) { const { sky } = useEnv(); return <TreePaint p={p} s={s} season={season} sky={sky} />; }
 
 /** شخصية داخل المشهد. */
-export function Actor({ spec, p, r = 0, pose, expression = "neutral", quality = "high", look = false, s = 1, still = false }: { spec: CharacterSpec; p: V3; r?: number; pose: Pose; expression?: Expression; quality?: "high" | "low"; look?: boolean; s?: number; still?: boolean }) {
-  const host = useRef<THREE.Group>(null), c = useRef<AnimeCharacter | null>(null), key = JSON.stringify(spec);
-  useEffect(() => { const a = new AnimeCharacter(spec, quality); a.setPose(pose, true); a.setExpression(expression); c.current = a; host.current!.add(a.group); return () => { a.dispose(); c.current = null; }; /* المواصفات هي المفتاح */ // eslint-disable-next-line
+export function Actor({ spec, p, r = 0, pose, expression = "neutral", quality = "high", look = false, s = 1, still = false, talking = false }: { spec: CharacterSpec; p: V3; r?: number; pose: Pose; expression?: Expression; quality?: "high" | "low"; look?: boolean; s?: number; still?: boolean; talking?: boolean }) {
+  const host = useRef<THREE.Group>(null), c = useRef<AnimeCharacter | AnimeActor | null>(null), key = JSON.stringify(spec);
+  const now = useRef({ pose, expression }); now.current = { pose, expression }; // eslint-disable-line react-hooks/refs
+  useEffect(() => { let on = true; const a = spec.model === "drawn" ? new AnimeCharacter(spec, quality) : new AnimeActor(spec, quality); // القديمة تبقى حتى تجهز الجديدة، فلا تختفي الشخصية عند تغيير لون
+    void (a instanceof AnimeActor ? a.ready : Promise.resolve()).then(() => { if (!on || !host.current) return; a.setPose(now.current.pose, true); a.setExpression(now.current.expression); const old = c.current; c.current = a; host.current.add(a.group); old?.dispose(); }).catch((e) => console.warn("actor", e)); return () => { on = false; if (c.current !== a) a.dispose(); }; /* المواصفات هي المفتاح */ // eslint-disable-next-line
   }, [key, quality]);
+  useEffect(() => () => { c.current?.dispose(); c.current = null; }, []);
   useEffect(() => c.current?.setPose(pose), [pose]); useEffect(() => c.current?.setExpression(expression), [expression]);
   const off = useMemo(() => Math.random() * 20, []);
-  useFrame(({ clock, camera }, dt) => { const a = c.current; if (!a) return; a.lookTarget = look ? camera.position : null; a.update(Math.min(dt, 0.05), still ? 1 : clock.elapsedTime + off); });
+  useFrame(({ clock, camera }, dt) => { const a = c.current; if (!a) return; a.lookTarget = look ? camera.position : null; if (a instanceof AnimeActor) a.talking = talking; a.update(Math.min(dt, 0.05), still ? 1 : clock.elapsedTime + off); });
   return <group ref={host} position={p} rotation={[0, r, 0]} scale={s} />;
 }
 const crowd = new Map<number, CharacterSpec>();

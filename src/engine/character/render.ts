@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { AnimeCharacter } from "./character";
+import { AnimeActor } from "./rig";
 import type { Expression } from "./face";
 import type { Pose } from "./poses";
 import type { CharacterSpec } from "./spec";
@@ -10,8 +11,8 @@ function setup() {
   scene.add(new THREE.HemisphereLight("#fff6ee", "#a79bc4", 1.9)); const k = new THREE.DirectionalLight("#fff3e0", 1.9); k.position.set(1.5, 2.6, 3); scene.add(k); const r = new THREE.DirectionalLight("#a99cff", 0.9); r.position.set(-2.5, 2, -2); scene.add(r);
 }
 /** يرسم الشخصية خارج الشاشة، ويستعمل سياق WebGL واحدًا لكل الصور المصغرة. */
-export function renderCharacter(spec: CharacterSpec, o: Shot = {}): HTMLCanvasElement {
-  if (!gl) setup(); const { w = 256, h = 256, frame = "half", pose = "stand", expression = "neutral" } = o, a = new AnimeCharacter(spec, o.quality ?? "high");
+export async function renderCharacter(spec: CharacterSpec, o: Shot = {}): Promise<HTMLCanvasElement> {
+  if (!gl) setup(); const { w = 256, h = 256, frame = "half", pose = "stand", expression = "neutral" } = o, a = spec.model === "drawn" ? new AnimeCharacter(spec, o.quality ?? "high") : new AnimeActor(spec, o.quality ?? "high"); if (a instanceof AnimeActor) await a.ready;
   a.setPose(pose, true); a.setExpression(expression); a.update(0.001, 1); a.setPose(pose, true); scene.add(a.group); a.group.rotation.y = o.yaw ?? 0.16; a.group.updateMatrixWorld(true);
   const H = a.headTop, y = pose === "stand" || !["floor", "sit", "write", "read", "type", "drink", "think", "sleep", "warm", "listen"].includes(pose) ? 0 : -a.seatY, [cy, span] = frame === "face" ? [H - 0.165 * (spec.style === "chibi" ? 1.45 : 1), 0.44 * (spec.style === "chibi" ? 1.5 : 1)] : frame === "half" ? [H - 0.29, 0.82] : [H / 2, H * 1.16], dist = span / 2 / Math.tan((22 * Math.PI) / 360) / Math.min(1, w / h / (frame === "full" ? 0.5 : 0.85));
   cam.aspect = w / h; cam.position.set(0, cy + y + 0.03, dist); cam.lookAt(0, cy + y, 0); cam.updateProjectionMatrix(); gl!.setSize(w, h, false); gl!.setClearColor(0, 0); gl!.render(scene, cam);
@@ -28,6 +29,6 @@ const cache = new Map<string, string>(); let chain = Promise.resolve();
 /** صورة مصغرة مع ذاكرة، تُرسم واحدة كل إطار كي لا تتجمد الصفحة. */
 export function portrait(spec: CharacterSpec, o: Shot = {}): Promise<string> {
   const k = JSON.stringify([spec, o]), hit = cache.get(k); if (hit) return Promise.resolve(hit);
-  const p = chain.then(() => new Promise<string>((ok) => setTimeout(() => { let u = cache.get(k) ?? ""; if (!u) { try { u = renderCharacter(spec, o).toDataURL("image/webp", 0.9); } catch { u = ""; } if (cache.size > 300) cache.delete(cache.keys().next().value!); cache.set(k, u); } ok(u); }, 8))); chain = p.then(() => undefined); return p;
+  const p = chain.then(() => new Promise<string>((ok) => setTimeout(async () => { let u = cache.get(k) ?? ""; if (!u) { try { u = (await renderCharacter(spec, o)).toDataURL("image/webp", 0.9); } catch (e) { console.warn("portrait", e); u = ""; } if (cache.size > 300) cache.delete(cache.keys().next().value!); if (u) cache.set(k, u); } ok(u); }, 8))); chain = p.then(() => undefined); return p;
 }
 export const toBlob = (c: HTMLCanvasElement, type = "image/png") => new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("empty"))), type));

@@ -3,8 +3,9 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { CharacterSpec } from "../character/spec";
-import { Actor, Ball, Box, books, Cat, Chair, Cyl, DeskLamp, Embers, Fire, Glow, Instances, Lamp, Lights, Mug, npc, OpenBook, Pine, Plane, Plant, seeded, Shelf, Stack, Table, toon, toonTex, Tree, useEnv, Walker, wood, type Inst, type V3 } from "./kit";
+import { Actor, Ball, Box, books, Cat, Chair, Cyl, DeskLamp, Embers, Fire, Glow, Instances, Lamp, Log, Lights, Mug, npc, OpenBook, Pine, Plane, Plant, seeded, Shelf, Stack, Table, toon, toonTex, Tree, useEnv, Walker, wood, type Inst, type V3 } from "./kit";
 import { Mountains, Precipitation, Water } from "./outdoors";
+import { Hearth, Meadow, soil } from "./paint";
 import type { PlaceId } from "./types";
 
 export type Seat = { p: V3; r: number; h: number; pose?: "floor" | "warm" };
@@ -47,18 +48,19 @@ function Curtains({ x = 0, w = 3.4, y = 2.85, h = 2.1, c = "#8B80D6" }: { x?: nu
   return <group><Cyl p={[x, y, -2.32]} r={[0, 0, Math.PI / 2]} t={0.018} h={w + 0.9} n={8} c="#c98b3c" />{[-1, 1].map((k, i) => <mesh key={k} ref={(e) => { if (e) refs.current[i] = e; }} geometry={g[i]} material={m} position={[x + k * (w / 2 + 0.08), y - h / 2, -2.3]} />)}</group>;
 }
 const plaster = (c: string) => toonTex(`plaster${c}`, 256, 256, (g, r) => { g.fillStyle = c; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 260; i++) { g.globalAlpha = 0.018; g.fillStyle = r() > 0.5 ? "#fff" : "#000"; g.beginPath(); g.arc(r() * 256, r() * 256, 4 + r() * 22, 0, 7); g.fill(); } g.globalAlpha = 1; });
-const Ground = ({ c = "#33503f", snow }: { c?: string; snow?: boolean }) => <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow material={toon(snow ? "#d9e4f2" : c)}><circleGeometry args={[60, 40]} /></mesh>;
+const Ground = ({ c = "#33503f", snow }: { c?: string; snow?: boolean }) => <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow material={soil(snow ? "#d9e4f2" : c, 26)}><circleGeometry args={[60, 40]} /></mesh>;
 const Forest = ({ n = 26, seed = 4, snow, near = -7, far = -22, wide = 40, clear = 0 }: { n?: number; seed?: number; snow?: boolean; near?: number; far?: number; wide?: number; clear?: number }) => { const t = useMemo(() => { const r = seeded(seed); return Array.from({ length: n }, () => ({ x: (r() - 0.5) * wide, z: near + (far - near) * r(), s: 1.1 + r() * 1.7 })).filter((q) => Math.abs(q.x) > clear); }, [n, seed, near, far, wide, clear]); return <group>{t.map((q, i) => <Pine key={i} p={[q.x, -0.1, q.z]} s={q.s} snow={snow} />)}</group>; };
 
 function Camp() {
-  const { season, weather, fire, people } = useEnv(), snow = season === "winter" || weather === "snow";
+  const { season, weather, fire, people, sky, low } = useEnv(), snow = season === "winter" || weather === "snow", lit = fire && weather !== "storm";
   return <group>
+    <Hearth p={[0, 0.5, 0]} on={lit} /><Meadow n={5200} r0={1.25} r1={9.5} season={snow ? "winter" : season} sky={sky} low={low} skip={(x, z) => z < -7.4 || (Math.hypot(x - 3.4, z + 3.1) < 1.5) || [[-1, -0.58], [1, -0.62], [-1.85, 0.65], [1.9, 0.55], [-0.42, -0.95]].some(([a, b]) => Math.hypot(x - a, z - b) < 0.42)} />
     <Ground c={season === "autumn" ? "#5b5a3a" : "#30503f"} snow={snow} /><Mountains snow={snow} />
     <Water p={[0, -0.09, -17]} s={[70, 18]} c="#2f5a86" wave={0.02} />
     <Forest n={38} near={-5} far={-9} wide={36} clear={5.2} snow={snow} /><Forest n={60} seed={8} near={-26} far={-33} wide={80} snow={snow} />{[[-5.6, -2.6, 2], [5.9, -3.2, 2.3], [-7.4, 0.6, 2.4], [7.4, -0.2, 2]].map(([x, z, s], i) => <Pine key={i} p={[x, -0.1, z]} s={s} snow={snow} />)}
     <Fire p={[0, 0, 0]} s={1.15} on={fire && weather !== "storm"} /><Embers p={[0, 0.5, 0]} on={fire} n={46} />
     {Array.from({ length: 11 }, (_, i) => <Ball key={i} p={[Math.cos(i * 0.571) * 0.52, 0.02, Math.sin(i * 0.571) * 0.52]} s={[0.12, 0.09, 0.1]} c={i % 2 ? "#7d8291" : "#666b7c"} />)}
-    {([[-1.0, -0.58, 0.8], [1.0, -0.62, -0.75], [-1.85, 0.65, 1.55], [1.9, 0.55, -1.55]] as V3[]).map(([x, z, r], i) => <Cyl key={i} p={[x, 0.17, z]} r={[0, r, Math.PI / 2]} t={0.17} h={1.05} n={12} c="#6b4a36" />)}
+    {([[-1.0, -0.58, 0.8], [1.0, -0.62, -0.75], [-1.85, 0.65, 1.55], [1.9, 0.55, -1.55]] as V3[]).map(([x, z, r], i) => <Log key={i} p={[x, 0.17, z]} r={[0, r, Math.PI / 2]} />)}
     <group position={[3.4, 0, -3.1]} rotation={[0, -0.6, 0]}><Tent /></group>
     <group position={[-3.0, 0, -2.3]}><Cyl p={[0, 0.9, 0]} t={0.03} h={1.9} n={6} c="#5d4132" /><Lamp p={[0.24, 1.62, 0]} hang={0.12} i={1.5} /><Box p={[0.12, 1.82, 0]} s={[0.3, 0.03, 0.03]} c="#5d4132" /></group>
     <Stack p={[-0.42, 0, -0.95]} n={3} />
@@ -142,7 +144,7 @@ function Train() {
       <Box p={[0, 2.28, -2.15]} s={[5.6, 0.035, 0.5]} c="#c98b3c" />{([[-1.7, "#4a7fa8"], [-0.7, "#d98a4e"], [1.1, "#4d6a5a"], [1.9, "#8B80D6"]] as [number, string][]).map(([x, c]) => <Box key={x} p={[x, 2.42, -2.15]} s={[0.62, 0.25, 0.34]} c={c} />)}
       <Lamp p={[-1.9, 2.0, -2.2]} i={1.2} d={3.5} /><Lamp p={[1.95, 2.0, -2.2]} i={1.2} d={3.5} /><Cat p={[0.92, 0.45, -0.85]} r={0.4} c="#f2ead9" s={0.9} /><Curtains w={3.7} y={2.27} h={1.3} c="#d9cdb8" />
     </Room></group>
-    <group position={[0, -0.7, 0]}><mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.1, -24]} material={toon(snow ? "#dbe6f3" : { spring: "#8fbf77", summer: "#7fae62", autumn: "#c9a35a", winter: "#dbe6f3" }[season])}><planeGeometry args={[150, 42]} /></mesh><Mountains snow={snow} z={-44} />
+    <group position={[0, -0.7, 0]}><mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.1, -24]} material={soil(snow ? "#dbe6f3" : { spring: "#8fbf77", summer: "#7fae62", autumn: "#c9a35a", winter: "#dbe6f3" }[season], 20)}><planeGeometry args={[150, 42]} /></mesh><Mountains snow={snow} z={-44} />
       <group ref={g}>{items.map((q, i) => <group key={i} position={[0, 0, q.z]}>{q.k === 0 ? <group scale={q.s}><Box p={[0, 0.7, 0]} s={[1.8, 1.4, 1.3]} c={i % 2 ? "#f2ead9" : "#e8c9a0"} /><Cyl p={[0, 1.75, 0]} r={[0, 0.785, 0]} t={0.02} b={1.5} h={0.85} n={4} c={snow ? "#eef4fb" : "#b5483f"} />{[-0.45, 0.45].map((x) => <Box key={x} p={[x, 0.75, 0.66]} s={[0.32, 0.4, 0.04]} c="#ffe0a0" glow={0.2 + sky.night} />)}</group> : q.k === 1 && i > 40 ? <group><Cyl p={[0, 2, 0]} t={0.5} b={0.6} h={4} n={10} c="#f2ead9" /><Ball p={[0, 4.2, 0]} s={[0.75, 0.85, 0.75]} c="#d9b06a" /><Cyl p={[0, 5.2, 0]} t={0.01} b={0.09} h={0.6} n={6} c="#d9b06a" /></group> : <Tree p={[0, 0, 0]} s={q.s * 1.25} season={season} />}</group>)}</group></group>
     <Precipitation box={[[-8, -1, -11], [8, 6, -2.8]]} speed={7} /></group>;
 }
