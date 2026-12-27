@@ -6,7 +6,9 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create table realtime.messages (id int); alter table realtime.messages enable row level security;
 create function realtime.topic() returns text language sql stable as $$ select current_setting('request.topic', true) $$;
 grant usage on schema auth, realtime, public to anon, authenticated; grant execute on all functions in schema auth, realtime to anon, authenticated; grant select, insert on realtime.messages to authenticated;
+alter default privileges in schema public grant execute on functions to anon, authenticated; -- كما في Supabase
 \ir migrations/0001_samar.sql
+\ir migrations/0002_execute.sql
 insert into auth.users select ('00000000-0000-0000-0000-00000000000' || g)::uuid from generate_series(1, 9) g;
 insert into public.moderators values ('00000000-0000-0000-0000-000000000009');
 create function t(ok boolean, msg text) returns void language plpgsql as $$ begin if ok is not true then raise exception 'FAIL: %', msg; end if; raise notice 'ok: %', msg; end $$;
@@ -51,3 +53,4 @@ select u(7); select t(not exists (select 1 from shared_items where title = 'c1')
 reset role; set role anon; select set_config('request.uid', '', false); select t(not exists (select 1 from shared_items where title in ('c1','private room','my answer')) and exists (select 1 from shared_items where title = 'class one'), 'visitors see public items only');
 
 reset role; set role authenticated; select u(1); select delete_account(); reset role; select t(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000001') and not exists (select 1 from shared_items where title = 'c1') and exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000002'), 'account deletion removes only my data');
+select t(not has_function_privilege('anon', 'public.delete_account()', 'execute') and not has_function_privilege('anon', 'public.take_ai_credit(int)', 'execute') and not has_function_privilege('authenticated', 'public.stamp_item()', 'execute') and has_function_privilege('authenticated', 'public.take_ai_credit(int)', 'execute'), 'only intended functions are callable');
