@@ -2,6 +2,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { life } from "../pixel/life";
 import type { SkyColors } from "./sky";
 
 /** خلفيات بأسلوب لوحات الأنمي: أشجار وعشب وجبال مرسومة بضربات فرشاة، تتلون بضوء السماء والنار. */
@@ -17,7 +18,7 @@ const mix = (a: string, b: string, t: number) => `#${new THREE.Color(a).lerp(new
 const tint = (s: SkyColors, out: THREE.Color) => { const k = 1 - s.night; out.copy(s.amb).multiplyScalar(0.62 * s.ambI * (0.42 + k * 0.5)); out.add(new THREE.Color().copy(s.sun).multiplyScalar(s.sunI * (0.05 + 0.15 * k))); return out; };
 /** ضوء النار على ما حولها من عشب وأوراق. */
 const shared = { t: { value: 0 }, warm: { value: 0 }, at: { value: new THREE.Vector3() } };
-export function Hearth({ p, on }: { p: V3; on: boolean }) { useFrame(({ clock }, dt) => { const t = clock.elapsedTime, w = on ? 1 + Math.sin(t * 9) * 0.07 + Math.sin(t * 23) * 0.05 : 0; shared.warm.value += (w - shared.warm.value) * Math.min(1, dt * 6); shared.at.value.set(...p); }); useLayoutEffect(() => () => { shared.warm.value = 0; }, []); return null; }
+export function Hearth({ p, on }: { p: V3; on: boolean }) { useFrame(({ clock }, dt) => { const t = clock.elapsedTime, w = on ? 0.35 + life.heat * 0.75 + life.spark * 0.3 + Math.sin(t * 9) * 0.07 + Math.sin(t * 23) * 0.05 : 0; shared.warm.value += (w - shared.warm.value) * Math.min(1, dt * 6); shared.at.value.set(...p); }); useLayoutEffect(() => () => { shared.warm.value = 0; }, []); return null; }
 const sheets = new Map<string, THREE.MeshBasicMaterial>();
 function sheet(key: string, map: THREE.Texture, sway: number, blades = false) {
   let m = sheets.get(key); if (m) return m; m = new THREE.MeshBasicMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide }); sheets.set(key, m); m.customProgramCacheKey = () => `sheet${blades}`;
@@ -36,7 +37,7 @@ vec4 mvPosition=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*mvPosition;`)
   return m;
 }
 const CARD = new THREE.PlaneGeometry(1, 1, 1, 6).translate(0, 0.5, 0);
-export function Wind() { useFrame(({ clock }) => { shared.t.value = clock.elapsedTime; }); return null; }
+export function Wind() { useFrame((_, dt) => { shared.t.value += Math.min(dt, 0.1) * (1 + life.wind * 1.2); }); return null; }
 
 const pine = (v: number, snow: boolean) => paint(`pine${v}${snow}`, 384, 640, v + 1, (g, r) => {
   g.lineCap = "round"; g.fillStyle = "#3d2b26"; g.fillRect(184, 520, 16, 120); const rows = 30;

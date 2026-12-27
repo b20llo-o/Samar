@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
+import { life } from "@/engine/pixel/life";
 import { sound } from "@/engine/sound/engine";
 import { PLACES, placeOf, WEATHERS } from "@/engine/world/places";
 import { fmt, useLocale, useT } from "@/lib/i18n";
@@ -12,6 +13,8 @@ import { useStore } from "@/lib/store";
 import { clock, useTimer } from "@/lib/timer";
 import { Icon } from "@/components/icons";
 import { Btn, Field, Modal, Seg, toast, Toggle } from "@/components/ui";
+/** أماكن تسكنها هرة. */
+const CATS = new Set(["cabin", "train", "damascus", "coast"]);
 type Pip = { requestWindow: (o: { width: number; height: number }) => Promise<Window> };
 
 export default function SessionPage() {
@@ -36,6 +39,7 @@ export default function SessionPage() {
         {T.phase === "idle" && <><div className="flex justify-center"><Seg value={T.planned} onChange={(v) => T.set({ planned: v })} items={[25, 50, 90].map((m) => ({ id: m, name: `${m} ${t("دقيقة", "min", "dk")}` }))} /></div><input className="field text-center" maxLength={60} placeholder={t("ماذا ستدرس؟ (اختياري)", "What will you study? (optional)", "Ne çalışacaksın? (isteğe bağlı)")} aria-label={t("موضوع الجلسة", "Session topic", "Oturum konusu")} value={T.subject} onChange={(e) => T.set({ subject: e.target.value })} /><Btn kind="fire" icon="Play" onClick={start}>{t("ابدأ الدراسة", "Start studying", "Çalışmaya başla")}</Btn></>}
         {run && <div className="flex justify-center gap-2"><Btn kind="fire" icon={T.pausedLeft === null ? "Pause" : "Play"} onClick={() => (T.pausedLeft === null ? T.pause() : T.resume())}>{T.pausedLeft === null ? t("توقف مؤقت", "Pause", "Duraklat") : t("تابع", "Resume", "Sürdür")}</Btn><Btn icon="RotateCcw" onClick={T.reset}>{t("أنهِ", "End", "Bitir")}</Btn></div>}
         {T.phase === "done" && <><p className="text-sm text-moon/90">{t(`أضفت ${fmt(T.lastMinutes, loc)} دقيقة إلى سجلك.`, `${fmt(T.lastMinutes, loc)} minutes added to your record.`, `Kaydına ${fmt(T.lastMinutes, loc)} dakika eklendi.`)}{T.shield && ` ${T.leaves === 0 ? t("ولم تغادر الصفحة أبدًا.", "And you never left the page.", "Ve sayfadan hiç ayrılmadın.") : t(`غادرت الصفحة ${T.leaves} مرة.`, `You left the page ${T.leaves} times.`, `Sayfadan ${T.leaves} kez ayrıldın.`)}`}</p>{today > 360 && <p className="rounded-xl bg-lavender/20 p-2.5 text-[13px]">{t("درست أكثر من ست ساعات اليوم. النقاط بعدها قليلة عمدًا: نومك جزء من دراستك.", "Over six hours today. Points beyond that are small on purpose: sleep is part of studying.", "Bugün altı saati aştın. Sonrası bilerek az puan verir: uyku da çalışmanın parçası.")}</p>}<div className="flex justify-center gap-2"><Btn kind="fire" icon="Coffee" onClick={T.takeBreak}>{t(`استراحة ${T.breakMin} د`, `${T.breakMin} min break`, `${T.breakMin} dk mola`)}</Btn><Btn icon="Check" onClick={T.reset}>{t("انتهيت", "I'm done", "Bitirdim")}</Btn></div></>}
+        {(pl.hasFire && w.fire || CATS.has(w.place)) && <div className="flex justify-center gap-1.5">{pl.hasFire && w.fire && <Btn small icon="Flame" onClick={() => life.act("fire")}>{t("أضف حطبة", "Add a log", "Odun at")}</Btn>}{CATS.has(w.place) && <Btn small icon="Cat" onClick={() => life.act("cat")}>{t("داعب الهرة", "Pet the cat", "Kediyi sev")}</Btn>}</div>}
         <div className="flex justify-center gap-1"><Btn small kind="ghost" icon="Camera" title={t("زاوية الكاميرا", "Camera angle", "Kamera açısı")} aria-label={t("زاوية الكاميرا", "Camera angle", "Kamera açısı")} onClick={() => setWorld({ cam: (w.cam + 1) % 3 })} /><Btn small kind="ghost" icon="Image" on={w.cam === 3} title={t("تكبير النافذة", "Enlarge the window view", "Pencereyi büyüt")} aria-label={t("تكبير النافذة", "Enlarge the window view", "Pencereyi büyüt")} onClick={() => setWorld({ cam: w.cam === 3 ? 0 : 3 })} /><Btn small kind="ghost" icon={settings.hideCharacter ? "EyeOff" : "User"} on={settings.hideCharacter} title={t("إخفاء الشخصية", "Hide character", "Karakteri gizle")} aria-label={t("إخفاء الشخصية", "Hide character", "Karakteri gizle")} onClick={() => setSettings({ hideCharacter: !settings.hideCharacter })} /><Btn small kind="ghost" icon="Maximize" title={t("ملء الشاشة", "Full screen", "Tam ekran")} aria-label={t("ملء الشاشة", "Full screen", "Tam ekran")} onClick={full} /><Btn small kind="ghost" icon="PictureInPicture2" title={t("نافذة مصغرة فوق التطبيقات", "Mini window above other apps", "Diğer uygulamaların üstünde mini pencere")} aria-label={t("نافذة مصغرة", "Mini window", "Mini pencere")} onClick={() => void float()} /><Btn small kind="ghost" icon="Settings" aria-label={t("إعدادات الجلسة", "Session settings", "Oturum ayarları")} onClick={() => setCfg(true)} /></div>
       </div>
     </div>

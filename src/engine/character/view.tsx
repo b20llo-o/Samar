@@ -3,15 +3,18 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
+import { useStore } from "@/lib/store";
 import { Actor } from "../world/kit";
+import { Pixels } from "../world/pixels";
 import type { Expression } from "./face";
 import type { Pose } from "./poses";
 import type { CharacterSpec } from "./spec";
 import { SEATED } from "./poses";
 /** منصة عرض الشخصية: دوران حر، والكاميرا تقترب من الجزء الذي يُحرَّر. */
 export default function CharacterView({ spec, pose, expression, focus, simple }: { spec: CharacterSpec; pose: Pose; expression: Expression; focus: "face" | "half" | "full"; simple?: boolean }) {
-  const px = spec.style === "pixel", manga = spec.style === "manga";
-  return <div className="absolute inset-0"><Canvas key={px ? "p" : "n"} dpr={px ? 0.2 : simple ? 1 : [1, 2]} shadows={simple ? false : "percentage"} gl={{ antialias: !px, alpha: true, toneMapping: THREE.NoToneMapping }} camera={{ fov: 24, position: [0.6, 1.2, 4.4] }} style={{ filter: manga ? "grayscale(1) contrast(1.75) brightness(1.08)" : px ? "contrast(1.1) saturate(1.2)" : undefined, imageRendering: px ? "pixelated" : undefined }} className={px ? "[&_canvas]:[image-rendering:pixelated]" : ""}>
+  const px = spec.style === "pixel", size = useStore((s) => s.settings.pixelSize), manga = spec.style === "manga";
+  return <div className="absolute inset-0"><Canvas dpr={[1, 2]} shadows={simple ? false : "percentage"} gl={{ antialias: false, alpha: true, toneMapping: THREE.NoToneMapping }} camera={{ fov: 24, position: [0.6, 1.2, 4.4] }} style={{ filter: manga ? "grayscale(1) contrast(1.75) brightness(1.08)" : undefined }}>
+    <Pixels size={px ? size * 2 : size} dark={0} />
     <hemisphereLight args={["#fff6ee", "#8f84b8", 1.25]} /><directionalLight position={[1.6, 3, 3]} intensity={1.55} color="#fff1dc" castShadow={!simple} shadow-mapSize={[1024, 1024]} shadow-camera-left={-1.5} shadow-camera-right={1.5} shadow-camera-top={2.2} shadow-camera-bottom={-0.5} shadow-bias={-0.002} /><directionalLight position={[-2.6, 2, -2.4]} intensity={1.3} color="#8B80D6" />
     <group position={[0, SEATED.has(pose) && pose !== "floor" ? 0.44 : 0, 0]}><Actor spec={spec} p={[0, 0, 0]} pose={pose} expression={expression} look={false} /></group>
     {SEATED.has(pose) && pose !== "floor" && <mesh position={[0, 0.21, -0.02]} castShadow receiveShadow><cylinderGeometry args={[0.25, 0.22, 0.42, 32]} /><meshToonMaterial color="#5a3b2e" /></mesh>}

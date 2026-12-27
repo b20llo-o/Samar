@@ -9,6 +9,11 @@ import type { Pose } from "../character/poses";
 import type { Expression } from "../character/face";
 import { ramp } from "../character/geo";
 import { PinePaint, TreePaint } from "./paint";
+import { buildCat } from "../pixel/cat";
+import { flameMaterial } from "../pixel/flame";
+import { life } from "../pixel/life";
+import { Bag, bookcase, bookPile, bookUnit, openBook, potted, seeded as dice, shrub } from "../pixel/things";
+import { useTouch } from "./touch";
 import type { WorldState } from "./types";
 import type { SkyColors } from "./sky";
 
@@ -25,6 +30,9 @@ export function toon(color: string, glow = 0, opacity = 1) {
   return m;
 }
 const BOX = new THREE.BoxGeometry(1, 1, 1), SPH = new THREE.SphereGeometry(1, 18, 12), PLANE = new THREE.PlaneGeometry(1, 1);
+let vm: THREE.MeshToonMaterial | undefined; const made = new Map<string, THREE.BufferGeometry>();
+/** قطعة مبنية مسبقًا بألوان على رؤوسها؛ تُبنى مرة واحدة وتشترك فيها كل المشاهد. */
+export function Thing({ id, make, p, r = 0, s = 1, inner }: { id: string; make: () => THREE.BufferGeometry; p?: V3; r?: number; s?: number; inner?: React.Ref<THREE.Mesh> }) { let g = made.get(id); if (!g) made.set(id, (g = make())); if (!vm) { grad ??= ramp("cel"); vm = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: grad }); } return <mesh ref={inner} geometry={g} material={vm} position={p} rotation={[0, r, 0]} scale={s} castShadow receiveShadow />; }
 const cyl = new Map<string, THREE.CylinderGeometry>();
 const cylG = (t: number, b: number, h: number, n: number) => { const k = [t, b, h, n].join(); if (!cyl.has(k)) cyl.set(k, new THREE.CylinderGeometry(t, b, h, n)); return cyl.get(k)!; };
 type P = { p?: V3; r?: V3; c?: string; glow?: number; o?: number; m?: THREE.Material; children?: React.ReactNode; onClick?: () => void };
@@ -52,40 +60,37 @@ export const rings = () => toonTex("rings", 128, 128, (g, r) => { g.fillStyle = 
 export const Log = ({ p, r, t = 0.17, h = 1.05 }: { p: V3; r?: V3; t?: number; h?: number }) => <group position={p} rotation={r}><Cyl t={t} h={h} n={18} m={bark()} />{[-1, 1].map((k) => <Cyl key={k} p={[0, k * (h / 2 + 0.003), 0]} t={t * 0.9} h={0.012} n={18} m={rings()} />)}</group>;
 
 export type Inst = { p: V3; s: V3; c: string; r?: V3 };
-export function Instances({ items, geo = BOX, glow = 0 }: { items: Inst[]; geo?: THREE.BufferGeometry; glow?: number }) {
+export function Instances({ items, geo = BOX, glow = 0, book = false }: { items: Inst[]; geo?: THREE.BufferGeometry; glow?: number; book?: boolean }) {
   const ref = useRef<THREE.InstancedMesh>(null);
-  const mat = useMemo(() => { grad ??= ramp("cel"); return new THREE.MeshToonMaterial({ gradientMap: grad, emissive: glow ? "#ffffff" : "#000", emissiveIntensity: glow }); }, [glow]);
+  const mat = useMemo(() => { grad ??= ramp("cel"); const m = new THREE.MeshToonMaterial({ gradientMap: grad, emissive: glow ? "#ffffff" : "#000", emissiveIntensity: glow, vertexColors: book });
+    if (book) { m.customProgramCacheKey = () => "book"; m.onBeforeCompile = (q) => { q.vertexShader = q.vertexShader.replace("#include <color_vertex>", "#include <color_vertex>\nif(color.r-color.b>.05)vColor.xyz=color.xyz;"); }; } return m; }, [glow, book]);
   useLayoutEffect(() => { const o = new THREE.Object3D(), c = new THREE.Color(), m = ref.current!; items.forEach((x, i) => { o.position.set(...x.p); o.scale.set(...x.s); o.rotation.set(...(x.r ?? [0, 0, 0])); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(x.c)); }); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); }, [items]);
-  return <instancedMesh key={items.length} ref={ref} args={[geo, mat, items.length]} castShadow receiveShadow />;
+  return <instancedMesh key={items.length} ref={ref} args={[book ? bookUnit() : geo, mat, items.length]} castShadow receiveShadow />;
 }
 export const seeded = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
-const BOOKS = ["#7c2f3e", "#39456b", "#4d6a5a", "#b98336", "#5a4f9e", "#8a563a", "#2f6d72", "#c9b48c", "#6a2b4a", "#28324f"];
+const BOOKS = ["#a8302e", "#2c4c9a", "#3f7a3c", "#d9963c", "#7c4694", "#cf5a34", "#22808a", "#f2dfae", "#8a2f52", "#51305e"];
 export function books(w: number, x0: number, y: number, z: number, r: () => number, h = 0.24, d = 0.16, fill = 0.92): Inst[] {
   const out: Inst[] = []; let x = x0;
-  while (x < x0 + w * fill) { const t = 0.022 + r() * 0.035, hh = h * (0.68 + r() * 0.32); if (r() > 0.04) out.push({ p: [x + t / 2, y + hh / 2, z], s: [t * 0.94, hh, d * (0.8 + r() * 0.2)], c: BOOKS[Math.floor(r() * BOOKS.length)], r: [0, 0, r() > 0.96 ? 0.18 : 0] }); x += t; }
+  while (x < x0 + w * fill) { const t = 0.038 + r() * 0.034, hh = h * (0.68 + r() * 0.32); if (r() > 0.04) out.push({ p: [x + t / 2, y + hh / 2, z], s: [t * 0.94, hh, d * (0.8 + r() * 0.2)], c: BOOKS[Math.floor(r() * BOOKS.length)], r: [0, 0, r() > 0.96 ? 0.18 : 0] }); x += t; }
   return out;
 }
-export function Shelf({ p, r, w = 1.2, h = 2.1, n = 5, c = "#5a3b2e", seed = 5, fill }: { p: V3; r?: V3; w?: number; h?: number; n?: number; c?: string; seed?: number; fill?: number }) {
-  const items = useMemo(() => { const q = seeded(seed), out: Inst[] = []; for (let i = 0; i < n; i++) out.push(...books(w - 0.08, -w / 2 + 0.04, 0.06 + (i * (h - 0.06)) / n, 0.02, q, ((h - 0.06) / n) * 0.82, 0.2, fill)); return out; }, [w, h, n, seed, fill]);
-  return <group position={p} rotation={r}>{[-1, 1].map((k) => <Box key={k} p={[(k * w) / 2, h / 2, 0]} s={[0.05, h, 0.28]} c={c} />)}<Box p={[0, h / 2, -0.13]} s={[w, h, 0.02]} c="#3c2720" />{Array.from({ length: n + 1 }, (_, i) => <Box key={i} p={[0, 0.03 + (i * (h - 0.06)) / n, 0]} s={[w, 0.035, 0.28]} c={c} />)}<Instances items={items} /></group>;
+export function Shelf({ p, r, w = 1.2, h = 2.1, n = 5, c = "#7a4a30", seed = 5, fill = 1 }: { p: V3; r?: V3; w?: number; h?: number; n?: number; c?: string; seed?: number; fill?: number }) {
+  return <group position={p} rotation={r}><Thing id={`shelf${[w, h, n, c, seed, fill]}`} make={() => bookcase({ w, h, n, c, seed, fill, u: 1.15 })} /></group>;
 }
 
 /** لهب متحرك بمظلل ضوضاء. */
 export function Fire({ p, s = 1, on = true }: { p: V3; s?: number; on?: boolean }) {
-  const light = useRef<THREE.PointLight>(null), g = useRef<THREE.Group>(null), k = useRef(on ? 1 : 0);
-  const mat = useMemo(() => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, k: { value: 1 } }, vertexShader: "varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `varying vec2 u;uniform float t,k;float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-  float T(vec2 p,float o,float w,float hh){float s=n(vec2(o*7.+p.y*2.6-t*2.3,o*3.))-.5;p.x-=o*(1.-p.y*.6)+s*.5*p.y;float y=p.y/hh;float r=w*pow(max(0.,1.-y),.72)*smoothstep(-.12,.24,y+.02);r*=.82+.4*n(vec2(p.x*6.+o*9.,p.y*6.-t*4.2));return y>1.?-1.:1.-abs(p.x)/max(r,.001);}
-  void main(){vec2 p=vec2(u.x*2.-1.,u.y);float g=.86+.14*sin(t*5.),f=max(T(p,0.,.42,.96*g),max(T(p,-.3,.24,.62+.1*sin(t*3.7)),T(p,.29,.26,.7+.12*sin(t*4.3+1.))));float i=max(T(p,.02,.27,.66*g),max(T(p,-.24,.13,.38),T(p,.23,.14,.44))),q=T(p,0.,.17,.38*g);float s=smoothstep(0.,.22,f)*k;vec3 c=mix(vec3(.95,.2,.04),vec3(1.,.5,.1),smoothstep(0.,.55,f));c=mix(c,vec3(1.,.76,.26),smoothstep(0.,.3,i));c=mix(c,vec3(1.,.96,.74),smoothstep(0.,.45,q));gl_FragColor=vec4(c*1.12,s*(.78+.22*(1.-p.y)));}` }), []);
-  useEffect(() => () => mat.dispose(), [mat]);
-  const seed = useMemo(() => Math.random() * 100, []);
-  useFrame(({ clock, camera }, dt) => { const t = clock.elapsedTime + seed; k.current += ((on ? 1 : 0) - k.current) * Math.min(1, dt * 1.6); mat.uniforms.t.value = t; mat.uniforms.k.value = k.current; if (light.current) light.current.intensity = k.current * s * (5.2 + Math.sin(t * 9) * 0.5 + Math.sin(t * 23.7) * 0.4 + Math.sin(t * 3.1) * 0.5); if (g.current) { const w = g.current.getWorldPosition(new THREE.Vector3()); g.current.rotation.y = Math.atan2(camera.position.x - w.x, camera.position.z - w.z); } });
-  return <group position={p}><group ref={g} renderOrder={5}><mesh material={mat} geometry={PLANE} position={[0, 0.46 * s, 0]} scale={[0.95 * s, 1.0 * s, 1]} /><mesh material={mat} geometry={PLANE} position={[0.05, 0.3 * s, 0.05]} scale={[-0.65 * s, 0.7 * s, 1]} /><Glow p={[0, 0.42 * s, -0.05]} s={2.6 * s} c="#ff8a3c" o={on ? 0.42 : 0} /></group><pointLight ref={light} position={[0, 0.65 * s, 0.25]} color="#ff9a4a" distance={11} decay={1.7} />
+  const light = useRef<THREE.PointLight>(null), g = useRef<THREE.Group>(null), at = useRef<THREE.Group>(null), k = useRef(on ? 1 : 0), mat = useMemo(flameMaterial, []), seed = useMemo(() => Math.random() * 100, []), w = useMemo(() => new THREE.Vector3(), []);
+  useEffect(() => () => mat.dispose(), [mat]); useTouch(at, "fire", 0.6 * s, on);
+  // النار تأكل حطبها مع الوقت، وتميل مع الريح، وتشتعل حين تُضاف حطبة
+  useFrame(({ clock, camera }, dt) => { const t = clock.elapsedTime + seed, u = mat.uniforms, h = life.heat; k.current += ((on ? 1 : 0) - k.current) * Math.min(1, dt * 1.6); u.t.value = t; u.k.value = h * k.current; u.lean.value = life.lean; u.spark.value = life.spark; if (light.current) light.current.intensity = k.current * s * (0.55 + h * 0.6 + life.spark * 0.25) * (5.2 + Math.sin(t * 9) * 0.5 + Math.sin(t * 23.7) * 0.4 + Math.sin(t * 3.1) * 0.5); if (g.current) { g.current.visible = k.current > 0.03; g.current.getWorldPosition(w); g.current.rotation.y = Math.atan2(camera.position.x - w.x, camera.position.z - w.z); } });
+  return <group ref={at} position={p}><group ref={g} renderOrder={5}><mesh material={mat} geometry={PLANE} position={[0, 0.5 * s, 0.12 * s]} scale={[1.0 * s, 1.0 * s, 1]} /><Glow p={[0, 0.42 * s, -0.05]} s={2.6 * s} c="#ff8a3c" o={on ? 0.42 : 0} /></group><pointLight ref={light} position={[0, 0.65 * s, 0.25]} color="#ff9a4a" distance={11} decay={1.7} />
     {[0, 1, 2, 3].map((i) => <Cyl key={i} p={[Math.cos(i * 1.57) * 0.1 * s, 0.06 * s, Math.sin(i * 1.57) * 0.1 * s]} r={[1.35, 0, i * 1.57 + 0.8]} t={0.045 * s} h={0.5 * s} n={7} c={on ? "#5e3420" : "#3b2a24"} />)}</group>;
 }
 export function Embers({ p, n = 40, spread = 0.4, h = 3, on = true, c = "#ffb35a", size = 0.03 }: { p: V3; n?: number; spread?: number; h?: number; on?: boolean; c?: string; size?: number }) {
   const ref = useRef<THREE.Points>(null);
   const [geo, seed] = useMemo(() => { const g = new THREE.BufferGeometry(), a = new Float32Array(n * 3), q = Array.from({ length: n }, () => [Math.random(), Math.random() * 6, 0.3 + Math.random() * 0.7]); g.setAttribute("position", new THREE.BufferAttribute(a, 3)); return [g, q] as const; }, [n]);
-  useFrame(({ clock }) => { if (!ref.current) return; ref.current.visible = on; const a = geo.attributes.position as THREE.BufferAttribute, t = clock.elapsedTime; seed.forEach(([o, ph, v], i) => { const k = (o + t * 0.16 * v) % 1; a.setXYZ(i, Math.sin(ph + t * 0.8 * v) * spread * (0.3 + k), k * h, Math.cos(ph * 2 + t * 0.6 * v) * spread * (0.3 + k)); }); a.needsUpdate = true; });
+  useFrame(({ clock }) => { if (!ref.current) return; ref.current.visible = on; const live = c === "#ffb35a" ? n * (0.25 + life.heat * 0.75) : n, a = geo.attributes.position as THREE.BufferAttribute, t = clock.elapsedTime; seed.forEach(([o, ph, v], i) => { const k = (o + t * 0.16 * v) % 1; if (i > live) { a.setXYZ(i, 0, -99, 0); return; } a.setXYZ(i, Math.sin(ph + t * 0.8 * v) * spread * (0.3 + k), k * h, Math.cos(ph * 2 + t * 0.6 * v) * spread * (0.3 + k)); }); a.needsUpdate = true; });
   return <points ref={ref} position={p} geometry={geo} frustumCulled={false}><pointsMaterial color={c} size={size} map={dot()} transparent opacity={0.9} depthWrite={false} blending={THREE.AdditiveBlending} /></points>;
 }
 export const dot = () => tex("dot", 64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "#fff"); r.addColorStop(0.35, "rgba(255,255,255,.75)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
@@ -99,15 +104,16 @@ export function Lights({ a, b, n = 12, sag = 0.3 }: { a: V3; b: V3; n?: number; 
   const { lamps } = useEnv(); return <group>{Array.from({ length: n }, (_, i) => { const t = i / (n - 1), p: V3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t]; return <group key={i}><Ball p={p} s={0.028} c="#ffe0a0" glow={0.3 + lamps} /><Glow p={p} s={0.26} o={0.5 * lamps} /></group>; })}</group>;
 }
 export function Plant({ p, s = 1, c = "#4f7d55", pot = "#b9694a", seed = 3 }: { p: V3; s?: number; c?: string; pot?: string; seed?: number }) {
-  const ref = useRef<THREE.Group>(null); useFrame(({ clock }) => { if (ref.current) ref.current.rotation.z = Math.sin(clock.elapsedTime * 0.8 + seed) * 0.02; });
-  const L = useMemo(() => { const r = seeded(seed * 97); return Array.from({ length: 12 }, () => ({ a: r() * 6.28, t: 0.35 + r() * 0.75, l: 0.16 + r() * 0.16 })); }, [seed]);
-  return <group position={p} scale={s}><Cyl p={[0, 0.09, 0]} t={0.11} b={0.075} h={0.18} c={pot} /><group ref={ref} position={[0, 0.18, 0]}>{L.map((x, i) => <group key={i} rotation={[0, x.a, 0]}><Ball p={[Math.sin(x.t) * x.l, Math.cos(x.t) * x.l + 0.04, 0]} r={[0, 0, -x.t + 0.1]} s={[0.035, x.l * 0.85, 0.012]} c={i % 3 ? c : "#76a765"} /></group>)}</group></group>;
+  const ref = useRef<THREE.Mesh>(null), big = s >= 1.5, k = big ? s * 0.4 : s * 1.08, get = () => { const v = big ? shrub(seed, c, pot) : potted(seed, c, pot); v.crown.translate(0, -v.top, 0); made.set(`${id}t`, v.crown); made.set(`${id}b`, v.base); return v; }, id = `plant${[big, seed, c, pot]}`, top = 0.02 + (big ? 0.32 : 0.15);
+  useFrame(({ clock }) => { const t = clock.elapsedTime; if (ref.current) ref.current.rotation.z = Math.sin(t * 0.8 + seed) * 0.013 + life.wind * 0.012 * Math.sin(t * 2.4 + seed); });
+  return <group position={p} scale={k}><Thing id={`${id}b`} make={() => get().base} /><Thing id={`${id}t`} make={() => get().crown} p={[0, top, 0]} inner={ref} /></group>;
 }
 export function Pine({ p, s = 1, snow }: { p: V3; s?: number; snow?: boolean }) { const { sky } = useEnv(); return <PinePaint p={p} s={s} snow={snow} sky={sky} />; }
 export function Tree({ p, s = 1, season }: { p: V3; s?: number; season: string }) { const { sky } = useEnv(); return <TreePaint p={p} s={s} season={season} sky={sky} />; }
 
+const THUNDER = new THREE.Vector3(3, 5, -9);
 /** شخصية داخل المشهد. */
-export function Actor({ spec, p, r = 0, pose, expression = "neutral", quality = "high", look = false, s = 1, still = false, talking = false }: { spec: CharacterSpec; p: V3; r?: number; pose: Pose; expression?: Expression; quality?: "high" | "low"; look?: boolean; s?: number; still?: boolean; talking?: boolean }) {
+export function Actor({ spec, p, r = 0, pose, expression = "neutral", quality = "high", look = false, s = 1, still = false, talking = false, mine = false }: { spec: CharacterSpec; p: V3; r?: number; pose: Pose; expression?: Expression; quality?: "high" | "low"; look?: boolean; s?: number; still?: boolean; talking?: boolean; mine?: boolean }) {
   const host = useRef<THREE.Group>(null), c = useRef<AnimeCharacter | AnimeActor | null>(null), key = JSON.stringify(spec);
   const now = useRef({ pose, expression }); now.current = { pose, expression }; // eslint-disable-line react-hooks/refs
   useEffect(() => { let on = true; const a = spec.model === "drawn" ? new AnimeCharacter(spec, quality) : new AnimeActor(spec, quality); // القديمة تبقى حتى تجهز الجديدة، فلا تختفي الشخصية عند تغيير لون
@@ -115,8 +121,10 @@ export function Actor({ spec, p, r = 0, pose, expression = "neutral", quality = 
   }, [key, quality]);
   useEffect(() => () => { c.current?.dispose(); c.current = null; }, []);
   useEffect(() => c.current?.setPose(pose), [pose]); useEffect(() => c.current?.setExpression(expression), [expression]);
-  const off = useMemo(() => Math.random() * 20, []);
-  useFrame(({ clock, camera }, dt) => { const a = c.current; if (!a) return; a.lookTarget = look ? camera.position : null; if (a instanceof AnimeActor) a.talking = talking; a.update(Math.min(dt, 0.05), still ? 1 : clock.elapsedTime + off); });
+  const off = useMemo(() => Math.random() * 20, []); useTouch(host, "me", 0.5, mine, 0.55);
+  useFrame(({ clock, camera }, dt) => { const a = c.current; if (!a) return; // الرعد يلفت الجميع، ولمسة منك ترفع رأس شخصيتك مبتسمة
+    const hi = mine && life.smile > 0.1, wow = quality === "high" && life.glance > 0.1, ex = hi ? "laugh" : wow ? "surprised" : now.current.expression; if (a.expression !== ex) a.setExpression(ex);
+    a.lookTarget = look || hi ? camera.position : wow ? THUNDER : null; if (a instanceof AnimeActor) a.talking = talking; a.update(Math.min(dt, 0.1), still ? 1 : clock.elapsedTime + off); });
   return <group ref={host} position={p} rotation={[0, r, 0]} scale={s} />;
 }
 const crowd = new Map<number, CharacterSpec>();
@@ -131,9 +139,12 @@ export const Chair = ({ p, r = 0, c = "#7d5236", h = 0.45 }: { p: V3; r?: number
 export const Table = ({ p, s = [1.3, 0.72, 0.65], c = "#8a5a3c", r = 0 }: { p: V3; s?: V3; c?: string; r?: number }) => <group position={p} rotation={[0, r, 0]}><Box p={[0, s[1], 0]} s={[s[0], 0.05, s[2]]} m={wood(c, "#3c2720", [2, 1])} />{[-1, 1].map((x) => [-1, 1].map((z) => <Box key={`${x}${z}`} p={[x * (s[0] / 2 - 0.05), s[1] / 2, z * (s[2] / 2 - 0.05)]} s={[0.055, s[1], 0.055]} c="#5a3b2e" />))}</group>;
 export const Mug = ({ p, c = "#f2ead9" }: { p: V3; c?: string }) => <group position={p}><Cyl p={[0, 0.04, 0]} t={0.035} b={0.03} h={0.08} c={c} /><Cyl p={[0, 0.079, 0]} t={0.029} h={0.004} c="#4a2c1c" /><Steam p={[0, 0.1, 0]} /></group>;
 export function Steam({ p }: { p: V3 }) { const g = useRef<THREE.Group>(null); useFrame(({ clock }) => g.current?.children.forEach((s, i) => { const k = (clock.elapsedTime * 0.3 + i / 3) % 1; s.position.set(Math.sin(k * 5 + i) * 0.015, k * 0.22, 0); s.scale.setScalar(0.05 + k * 0.1); ((s as THREE.Sprite).material as THREE.SpriteMaterial).opacity = 0.2 * (1 - k); })); return <group ref={g} position={p}>{[0, 1, 2].map((i) => <sprite key={i}><spriteMaterial map={dot()} transparent depthWrite={false} opacity={0.2} /></sprite>)}</group>; }
-export const OpenBook = ({ p, r = 0 }: { p: V3; r?: number }) => <group position={p} rotation={[0, r, 0]}>{[-1, 1].map((k) => <group key={k}><Box p={[k * 0.078, 0.01, 0]} r={[0, 0, k * 0.07]} s={[0.155, 0.014, 0.21]} c="#fbf6ea" />{[0, 1, 2, 3, 4].map((i) => <Box key={i} p={[k * 0.078, 0.0185 + 0.0006, -0.07 + i * 0.033]} r={[0, 0, k * 0.07]} s={[0.115, 0.001, 0.005]} c="#a9a4b8" />)}</group>)}</group>;
-export const Stack = ({ p, n = 4, seed = 2 }: { p: V3; n?: number; seed?: number }) => { const r = seeded(seed * 31); return <group position={p}>{Array.from({ length: n }, (_, i) => <Box key={i} p={[0, 0.02 + i * 0.037, 0]} r={[0, (r() - 0.5) * 0.5, 0]} s={[0.2 + r() * 0.04, 0.034, 0.15]} c={BOOKS[Math.floor(r() * BOOKS.length)]} />)}</group>; };
-export function Cat({ p, r = 0, c = "#d98a4e", s = 1, awake = false }: { p: V3; r?: number; c?: string; s?: number; awake?: boolean }) {
-  const b = useRef<THREE.Group>(null), t = useRef<THREE.Group>(null); useFrame(({ clock }) => { const k = clock.elapsedTime; if (b.current) b.current.scale.y = 1 + Math.sin(k * 1.8) * 0.03; if (t.current) t.current.rotation.y = Math.sin(k * 0.9) * 0.35; });
-  return <group position={p} rotation={[0, r, 0]} scale={s}><group ref={b}><Ball p={[0, 0.09, 0]} s={[0.17, 0.095, 0.12]} c={c} /></group><Ball p={[0.15, awake ? 0.2 : 0.09, 0.05]} s={[0.078, 0.068, 0.07]} c={c} />{[-1, 1].map((k) => <Cyl key={k} p={[0.15 + k * 0.04, (awake ? 0.2 : 0.09) + 0.075, 0.05]} t={0.002} b={0.026} h={0.05} n={4} c={c} />)}{awake && [-1, 1].map((k) => <Ball key={k} p={[0.15 + k * 0.03, 0.21, 0.115]} s={[0.012, 0.016, 0.006]} c="#2a2020" />)}<group ref={t} position={[-0.14, 0.05, 0]}><Ball p={[-0.02, 0, 0.09]} r={[0, 0.5, 0]} s={[0.03, 0.028, 0.12]} c={c} /></group></group>;
+export const OpenBook = ({ p, r = 0 }: { p: V3; r?: number }) => <Thing id="open" make={() => { const b = new Bag(); openBook(b, [0, 0, 0]); return b.done(); }} p={p} r={r} />;
+export const Stack = ({ p, n = 4, seed = 2 }: { p: V3; n?: number; seed?: number }) => <Thing id={`stack${n}|${seed}`} make={() => { const b = new Bag(); bookPile(b, [0, 0, 0], n, dice(seed * 311 + 7), 0.95, 0.6); return b.done(); }} p={p} />;
+/** الهرة نفسها في كل الأماكن: تتنفس وترمش وتغفو مع الهدوء، وترفع رأسها للرعد، وتخرخر إن لمستها. */
+export function Cat({ p, r = 0, c = "#d98a4e", s = 1 }: { p: V3; r?: number; c?: string; s?: number; awake?: boolean }) {
+  const host = useRef<THREE.Group>(null), cat = useMemo(() => buildCat(c), [c]); useEffect(() => () => cat.dispose(), [cat]);
+  useLayoutEffect(() => { cat.root.traverse((o) => o.layers.set(0)); cat.detail(false); }, [cat]); useTouch(host, "cat", 0.35 * s);
+  const off = useMemo(() => Math.random() * 40, []); useFrame(({ clock }) => cat.update(clock.elapsedTime + off, life));
+  return <group ref={host} position={p} rotation={[0, r, 0]} scale={s * 0.86}><primitive object={cat.root} dispose={null} /></group>;
 }

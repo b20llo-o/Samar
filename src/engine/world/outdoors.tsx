@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import * as THREE from "three";
 import { dot, seeded, tex, useEnv, type V3 } from "./kit";
+import { life } from "../pixel/life";
 import { Dome, Ridge, Wind } from "./paint";
 
 export function Sky() {
@@ -22,14 +23,13 @@ export function Precipitation({ box = [[-12, 0, -14], [12, 9, 6]], speed = 0 }: 
   const { weather, season, low } = useEnv(); const rain = weather === "rain" || weather === "storm", snow = weather === "snow", petals = !rain && !snow && (season === "spring" || season === "autumn");
   const n = Math.round((rain ? (weather === "storm" ? 1500 : 900) : snow ? 900 : petals ? 60 : 0) * (low ? 0.4 : 1)), [a, b] = box;
   const { geo, seeds } = useMemo(() => { const r = seeded(9), k = rain ? 2 : 1, g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(Math.max(1, n) * 3 * k), 3)); return { geo: g, seeds: Array.from({ length: n }, () => [r(), r(), r(), 0.7 + r() * 0.6]) }; }, [n, rain]);
-  useFrame(({ clock }) => { if (!n) return; const q = geo.attributes.position as THREE.BufferAttribute, t = clock.elapsedTime, H = b[1] - a[1], v = rain ? 13 : snow ? 0.9 : 0.55, storm = weather === "storm" ? 3 : 0.4;
+  useFrame(({ clock }) => { if (!n) return; if (rain) geo.setDrawRange(0, 2 * Math.round(n * (0.3 + life.rain * 0.7))); const q = geo.attributes.position as THREE.BufferAttribute, t = clock.elapsedTime, H = b[1] - a[1], v = rain ? 13 : snow ? 0.9 : 0.55, storm = weather === "storm" ? 3 : 0.4 + life.wind * 1.4;
     seeds.forEach(([x, y, z, s], i) => { const yy = b[1] - ((y * H + t * v * s) % H), dr = rain ? (b[1] - yy) * 0.05 * storm : Math.sin(t * 0.7 + i) * 0.45; let xx = a[0] + (((x * (b[0] - a[0]) + dr + t * speed) % (b[0] - a[0])) + (b[0] - a[0])) % (b[0] - a[0]); const zz = a[2] + z * (b[2] - a[2]) + (rain ? 0 : Math.cos(t * 0.5 + i * 2) * 0.3); if (rain) { q.setXYZ(i * 2, xx, yy, zz); xx += 0.02 * storm + speed * 0.02; q.setXYZ(i * 2 + 1, xx - 0.03 * storm, yy + 0.42, zz); } else q.setXYZ(i, xx, yy, zz); }); q.needsUpdate = true; });
   if (!n) return null;
   return rain ? <lineSegments geometry={geo} frustumCulled={false}><lineBasicMaterial color="#c3d3f5" transparent opacity={0.42} depthWrite={false} /></lineSegments> : <points geometry={geo} frustumCulled={false}><pointsMaterial color={snow ? "#ffffff" : season === "spring" ? "#fbc6d8" : "#e79a4c"} size={snow ? 0.075 : 0.11} map={dot()} transparent opacity={0.95} depthWrite={false} /></points>;
 }
 export function Lightning() {
-  const { weather } = useEnv(), l = useRef<THREE.DirectionalLight>(null), next = useRef(4);
-  useFrame(({ clock }) => { if (!l.current) return; const t = clock.elapsedTime; if (t > next.current + 0.4) next.current = t + 7 + Math.random() * 14; const k = t - next.current; l.current.intensity = weather === "storm" && k > 0 && k < 0.35 ? (Math.sin(k * 60) > 0 ? 3 : 0.6) * (1 - k * 2.6) : 0; });
+  const l = useRef<THREE.DirectionalLight>(null); useFrame(() => { if (l.current) l.current.intensity = life.flash * 3.2; });
   return <directionalLight ref={l} position={[2, 8, -10]} color="#cfd8ff" intensity={0} />;
 }
 /** ثلاث سلاسل تبتعد في الضباب، وأمامها خط غابة. */

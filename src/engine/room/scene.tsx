@@ -1,4 +1,5 @@
 "use client";
+import { useStore } from "@/lib/store";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -7,8 +8,8 @@ import type { CharacterSpec } from "../character/spec";
 import type { Expression } from "../character/face";
 import type { Pose } from "../character/poses";
 import { Actor, Box, EnvCtx, type Env, type V3 } from "../world/kit";
+import { Pixels, Pulse } from "../world/pixels";
 import { PetModel } from "../world/decor";
-import { Cinema } from "../world/cinema";
 import { skyAt } from "../world/sky";
 import type { WorldState } from "../world/types";
 import type { Pet } from "@/lib/store";
@@ -19,13 +20,13 @@ type Props = { room: RoomState; floor: number; all: boolean; world: WorldState; 
 const H = 3;
 export default function RoomScene(p: Props) {
   const { room, floor, all, world, effects } = p, env = useMemo<Env>(() => ({ ...world, sky: skyAt(world.hour, world.weather), low: effects !== "full" }), [world, effects]), s = env.sky, drag = useRef<string | null>(null), h = room.size / 2;
-  return <Canvas shadows={effects === "full" ? "percentage" : false} dpr={effects === "simple" ? 0.85 : [1, 1.75]} gl={{ antialias: effects !== "simple", preserveDrawingBuffer: true, toneMapping: THREE.NoToneMapping }} camera={{ fov: 32, position: [room.size * 1.05, room.size * 0.85 + 1, room.size * 1.35], near: 0.1, far: 150 }} onCreated={({ gl }) => p.canvasRef?.(gl.domElement)} onPointerMissed={() => p.onSel(null)}>
+  const px = useStore((x) => x.settings.pixelSize); return <Canvas shadows={effects === "full" ? "percentage" : false} dpr={[1, 2]} gl={{ antialias: false, preserveDrawingBuffer: true, toneMapping: THREE.NoToneMapping }} camera={{ fov: 32, position: [room.size * 1.05, room.size * 0.85 + 1, room.size * 1.35], near: 0.1, far: 150 }} onCreated={({ gl }) => p.canvasRef?.(gl.domElement)} onPointerMissed={() => p.onSel(null)}>
     <EnvCtx.Provider value={env}><hemisphereLight args={[s.amb, "#8a6a5c", s.ambI * 1.15]} /><directionalLight position={[h + 3, 8, h + 4]} color={s.night > 0.5 ? "#c4b8ea" : s.sun} intensity={0.9 + (1 - s.night) * 0.9} castShadow={effects === "full"} shadow-mapSize={[2048, 2048]} shadow-camera-left={-h * 1.7} shadow-camera-right={h * 1.7} shadow-camera-top={h * 1.9} shadow-camera-bottom={-h * 1.7} shadow-bias={-0.0015} />
       <pointLight position={[0, (all ? 0 : 0) + 2.6, 0]} color="#ffcf8a" intensity={world.lamps * (0.6 + s.night * 1.6) * (room.size / 3)} distance={room.size * 1.9} decay={1.2} />
       {Array.from({ length: room.floors }, (_, f) => (all || f === floor) && <group key={f} position={[0, all ? f * (H + 0.16) : 0, 0]}><Storey {...p} f={f} drag={drag} active={!all && p.edit} /></group>)}
       {!all && <Drag {...p} drag={drag} />}</EnvCtx.Provider>
     <View size={room.size} all={all} floors={room.floors} drag={drag} />
-    {effects === "full" && <Cinema night={s.night} />}
+    <Pulse sky={world.weather === "storm" ? "storm" : world.weather === "rain" ? "rain" : "calm"} /><Pixels size={px} />
   </Canvas>;
 }
 function View({ size, all, floors, drag }: { size: number; all: boolean; floors: number; drag: React.RefObject<string | null> }) {

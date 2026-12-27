@@ -8,5 +8,5 @@ export function Portrait({ spec, className, alt = "", ...o }: { spec: CharacterS
   useEffect(() => { let on = true; void import("@/engine/character/render").then((m) => m.portrait(spec, o)).then((x) => { if (on) set(x); }); return () => { on = false; }; /* المفتاح يجمعهما */ // eslint-disable-next-line
   }, [k]);
   // eslint-disable-next-line @next/next/no-img-element
-  return u ? <img src={u} alt={alt} className={clsx("object-cover", className)} /> : <span className={clsx("animate-pulse bg-white/6", className)} />;
+  return u ? <img src={u} alt={alt} className={clsx("object-cover [image-rendering:pixelated]", className)} /> : <span className={clsx("animate-pulse bg-white/6", className)} />;
 }

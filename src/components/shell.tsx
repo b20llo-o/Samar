@@ -2,6 +2,7 @@
 import clsx from "clsx";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { life } from "@/engine/pixel/life";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { sound } from "@/engine/sound/engine";
@@ -53,10 +54,11 @@ const Ember = () => <svg viewBox="0 0 24 24" className="size-6" aria-hidden><pat
 /** دفء أسفل الشاشة ينمو مع دقائق الدراسة اليوم. */
 function Hearth() { const s = useStore((x) => x.sessions), goal = useStore((x) => x.settings.dailyGoal), today = dayKey(Date.now()), m = s.filter((x) => dayKey(x.start) === today).reduce((a, x) => a + x.minutes, 0), k = Math.min(1, m / Math.max(30, goal)); return <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 transition-opacity duration-[3s]" style={{ opacity: 0.12 + k * 0.6, background: "radial-gradient(70% 90% at 50% 115%, rgb(245 160 80 / 0.75), transparent 70%)" }} />; }
 function Stage({ dim }: { dim: boolean }) {
-  const w = useWorld(), cast = useCast(w.place), fx = useStore((s) => s.settings.effects), occ = useStore((s) => s.settings.occasions), pet = useStore((s) => s.pets.find((p) => p.id === s.activePet)), [frozen, setFrozen] = useState(false), o = useMemo(() => activeOccasions(occ)[0], [occ]);
+  const phase = useTimer((s) => s.phase); useEffect(() => { if (phase === "focus" || phase === "done") life.kindle(); return useTimer.subscribe((s) => { life.progress = s.phase === "focus" ? 1 - s.left / Math.max(1, s.planned * 60) : 0; }); }, [phase]);
+  const px = useStore((s) => s.settings.pixelSize), w = useWorld(), cast = useCast(w.place), fx = useStore((s) => s.settings.effects), occ = useStore((s) => s.settings.occasions), pet = useStore((s) => s.pets.find((p) => p.id === s.activePet)), [frozen, setFrozen] = useState(false), o = useMemo(() => activeOccasions(occ)[0], [occ]);
   // صفحات الأدوات تكتفي بلقطة ثابتة من المشهد، فلا تستهلك البطارية
   useEffect(() => { if (!dim) { setFrozen(false); return; } const i = setTimeout(() => setFrozen(true), 3500); return () => clearTimeout(i); }, [dim, w.place]);
-  return <div className="absolute inset-0" aria-hidden><World state={w} me={cast.me} mates={cast.mates} effects={dim && fx === "full" ? "soft" : fx} frozen={frozen} interactive={!dim} canvasRef={(c) => useStage.setState({ canvas: c })}>{o && <Decor place={w.place} o={o} />}{pet && <ScenePet place={w.place} pet={pet} />}</World></div>;
+  return <div className="absolute inset-0" aria-hidden><World state={w} me={cast.me} mates={cast.mates} effects={dim && fx === "full" ? "soft" : fx} pixel={px} frozen={frozen} interactive={!dim} canvasRef={(c) => useStage.setState({ canvas: c })}>{o && <Decor place={w.place} o={o} />}{pet && <ScenePet place={w.place} pet={pet} />}</World></div>;
 }
 /** الشخصية الأولى تحمل اسم الموقع بلغة الطالب، ما لم يغيّره. */
 function NameSync() { const loc = useLocale(), c = useStore((s) => s.characters.find((x) => x.name === BRAND.ar || x.name === BRAND.en)); useEffect(() => { if (c && c.name !== BRAND[loc]) useStore.getState().patch("characters", c.id, { name: BRAND[loc] }); }, [c, loc]); return null; }
