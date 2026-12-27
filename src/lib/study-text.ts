@@ -112,3 +112,6 @@ export function buildPlan({ subject, days, topics }: ExamRequest): PlanItem[] {
   out.push({ day: D - 1, topic: subject, kind: "mock", minutes: 50 });
   return out.sort((a, b) => a.day - b.day);
 }
+
+/** اتجاه الفقرة بحسب غالب حروفها: سؤال عربي قد يبدأ بكلمة لاتينية. */
+export const dirOf = (x: string): "rtl" | "ltr" => { const ar = (x.match(/[\u0600-\u06ff]/g) ?? []).length, la = (x.match(/[A-Za-z\u00c0-\u024f]/g) ?? []).length; return ar && ar >= la * 0.6 ? "rtl" : "ltr"; };

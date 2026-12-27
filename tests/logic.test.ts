@@ -79,3 +79,6 @@ describe("المناسبات", () => {
   });
   it("يحترم اختيار المستخدم", () => expect(ids("2026-02-25T12:00", ["spring"])).toEqual([]));
 });
+
+import { dirOf } from "@/lib/study-text";
+it("اتجاه السؤال من غالب حروفه", () => { expect(dirOf("______ TCP هو بروتوكول موثوق")).toBe("rtl"); expect(dirOf("The word سمر means night talk")).toBe("ltr"); expect(dirOf("Ağ nedir?")).toBe("ltr"); });

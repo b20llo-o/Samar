@@ -46,7 +46,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     {!landing && <div className={clsx("fixed bottom-3 z-20 hidden transition-opacity duration-500 lg:block start-24 end-4", cinema && "opacity-0 hover:opacity-100 focus-within:opacity-100")}><SoundBar /></div>}
     {!landing && <nav aria-label={t("التنقل السفلي", "Bottom navigation", "Alt gezinme")} className={clsx("glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] lg:hidden", cinema && "opacity-15 focus-within:opacity-100")}>{["/world", "/session", "/desk", "/companion"].map((h) => NAV.find((n) => n.href === h)!).map((n) => <Link key={n.href} href={`/${loc}${n.href}`} aria-current={is(n.href) ? "page" : undefined} className={clsx("grid justify-items-center gap-0.5 py-2 text-[11px]", is(n.href) ? "text-amber" : "text-mist")}><Icon n={n.icon} s={20} />{t(n.name)}</Link>)}<button type="button" onClick={() => setMore(true)} className="grid justify-items-center gap-0.5 py-2 text-[11px] text-mist"><Icon n="LayoutGrid" s={20} />{t("المزيد", "More", "Daha")}</button></nav>}
     <Modal open={more} onClose={() => setMore(false)} title={t("كل الأقسام", "All sections", "Tüm bölümler")}><div className="grid grid-cols-3 gap-2">{[...NAV, ...MORE].map((n) => <Link key={n.href} href={`/${loc}${n.href}`} className="grid justify-items-center gap-1.5 rounded-xl bg-white/6 px-1 py-3 text-center text-xs"><Icon n={n.icon} s={21} className="text-amber" />{t(n.name)}</Link>)}</div><div className="mt-4"><SoundBar flat /></div></Modal>
-    <Toasts /><SoundSync /><ThemeSync /><Reminders />
+    <Toasts /><SoundSync /><ThemeSync /><NameSync /><Reminders />
   </>;
 }
 const Ember = () => <svg viewBox="0 0 24 24" className="size-6" aria-hidden><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.6-7C10 8 11 5 12 2z" fill="#F5C26B" /><path d="M12 11c.6 2 3 3 3 5.6a3 3 0 0 1-6 0c0-2 2-3 3-5.6z" fill="#fff4d8" /></svg>;
@@ -58,6 +58,8 @@ function Stage({ dim }: { dim: boolean }) {
   useEffect(() => { if (!dim) { setFrozen(false); return; } const i = setTimeout(() => setFrozen(true), 3500); return () => clearTimeout(i); }, [dim, w.place]);
   return <div className="absolute inset-0" aria-hidden><World state={w} me={cast.me} mates={cast.mates} effects={dim && fx === "full" ? "soft" : fx} frozen={frozen} interactive={!dim} canvasRef={(c) => useStage.setState({ canvas: c })}>{o && <Decor place={w.place} o={o} />}{pet && <ScenePet place={w.place} pet={pet} />}</World></div>;
 }
+/** الشخصية الأولى تحمل اسم الموقع بلغة الطالب، ما لم يغيّره. */
+function NameSync() { const loc = useLocale(), c = useStore((s) => s.characters.find((x) => x.name === BRAND.ar || x.name === BRAND.en)); useEffect(() => { if (c && c.name !== BRAND[loc]) useStore.getState().patch("characters", c.id, { name: BRAND[loc] }); }, [c, loc]); return null; }
 /** تذكير قبل الموعد بعشر دقائق، ما دام الموقع مفتوحًا في نافذة. */
 function Reminders() {
   const t = useT(), on = useStore((s) => s.settings.reminders), ev = useStore((s) => s.events);

@@ -7,6 +7,7 @@ import { Btn, download, Empty, Field, Panel, pickFile, Seg, Slider, Swatches, to
 import { DEFAULT_CHARACTER } from "@/engine/character/spec";
 import { EXPRESSIONS } from "@/engine/character/face";
 import { POSES } from "@/engine/character/poses";
+import { furn } from "@/engine/room/catalog";
 import { cleanItems } from "@/engine/room/presets";
 import type { PlacedItem } from "@/engine/room/types";
 import { sound } from "@/engine/sound/engine";
@@ -20,7 +21,8 @@ const View = dynamic(() => import("@/engine/character/view"), { ssr: false }), M
 /** يعلّق لوحة أو يضع نموذجًا في أول مكان خالٍ من غرفة المستخدم. */
 export function placeInRoom(x: Partial<PlacedItem> & { kind: string }) {
   const s = useStore.getState(), r = s.room, h = r.size / 2, wall = x.kind === "my-art"; let [it] = cleanItems([{ id: uid(), x: 0, z: 0, rot: 0, floor: 0, ...x } as PlacedItem], r.size);
-  if (wall) for (let k = 0; k < 30; k++) { const c = { ...it, rot: 0, z: -h, x: Math.max(-h + 0.6, Math.min(h - 0.6, (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.35)) }; if (!r.items.some((o) => o.floor === 0 && o.z < -h + 0.9 && Math.abs(o.x - c.x) < 1.2)) { it = c; break; } }
+  // الجدار الخلفي ثم الأيسر، بحساب عرض كل قطعة والأثاث الملاصق للجدار
+  if (wall) { const w = furn(x.kind)!.w, free = (rot: 0 | 1, v: number) => !r.items.some((o) => { const f = furn(o.kind), side = o.floor === 0 && (o.wall ? o.rot === rot : (rot ? o.x : o.z) < -h + 0.8 && !!f && !f.flat); return side && Math.abs((rot ? o.z : o.x) - v) < (w + (f?.w ?? 1)) / 2 + 0.1; }); find: for (const rot of [0, 1] as const) for (let k = 0; k < 60; k++) { const v = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.2; if (Math.abs(v) <= h - w / 2 - 0.1 && free(rot, v)) { it = { ...it, wall: true, rot, x: rot ? -h : v, z: rot ? v : -h }; break find; } } }
   else for (let k = 0; k < 200; k++) { const a = k * 2.4, q = Math.sqrt(k) * 0.3, c = { ...it, x: Math.max(-h + 0.5, Math.min(h - 0.5, Math.cos(a) * q)), z: Math.max(-h + 0.5, Math.min(h - 0.5, Math.sin(a) * q)) }; if (cleanItems([...r.items, c], r.size).some((o) => o.id === c.id)) { it = c; break; } }
   s.set({ room: { ...r, items: [...r.items, it] } });
 }
