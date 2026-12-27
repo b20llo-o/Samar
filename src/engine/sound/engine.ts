@@ -1,3 +1,4 @@
+import { DEFAULT_RECIPE, type Recipe } from "@/lib/creations";
 import { SOUNDS, type Mix, type SoundId } from "./catalog";
 
 /** محرك صوت توليدي: كل صوت يُصنع في المتصفح، فلا ملفات ولا حقوق تسجيل، ولا يتكرر المقطع نفسه أبدًا. */
@@ -11,6 +12,9 @@ class SoundEngine {
   private mix: Mix = {}; playing = false; private vol = 0.8; private windowOpen = false; private room = 0.25;
   private positions = new Map<SoundId, [number, number, number]>();
   analyser?: AnalyserNode;
+  private recipe: Recipe = DEFAULT_RECIPE; private file?: AudioBuffer;
+  /** صوت المستخدم: وصفة توليد، أو ملف صوتي من جهازه. */
+  async setRecipe(r: Recipe, file?: ArrayBuffer) { this.recipe = r; this.file = undefined; if (file) { this.init(); this.file = await this.ctx!.decodeAudioData(file); } const v = this.voices.get("custom"); if (v && this.ctx) { v.stop(); this.voices.delete("custom"); if (this.playing) this.apply(); } }
   private subs = new Set<() => void>();
   subscribe = (f: () => void) => { this.subs.add(f); return () => void this.subs.delete(f); };
   isPlaying = () => this.playing;
@@ -105,6 +109,12 @@ class SoundEngine {
       case "kettle": { const g = gain(0.3); chain(loop("pink"), filt("bandpass", 650, 0.8), g, out); lfo(g.gain, 7, 0.14); every(0.06, 0.2, () => tone(rnd(180, 480), 0.05, 0.12)); break; }
       case "bells": every(1.4, 6, () => { const b = [1046, 1174, 1396, 1568, 1760, 2093][Math.floor(rnd(0, 6))]; tone(b, 3, 0.09, "sine", 0.003); tone(b * 2.76, 1.3, 0.035, "sine", 0.002); }); break;
       case "heartbeat": every(1.12, 1.12, () => { tone(52, 0.2, 0.75, "sine", 0.012); tone(46, 0.22, 0.5, "sine", 0.012, 0.27); }); break;
+      case "custom": {
+        if (this.file) { const s = c.createBufferSource(); s.buffer = this.file; s.loop = true; chain(s, gain(0.8), out); s.start(); kill.push(() => s.stop()); break; }
+        const r = this.recipe, f = filt("bandpass", r.cut, r.q), g = gain(r.noiseLevel); chain(loop(r.noise), f, g, out); if (r.sway > 0) { lfo(g.gain, r.rate, r.noiseLevel * r.sway); lfo(f.frequency, r.rate * 0.7, r.cut * 0.4 * r.sway); }
+        if (r.toneLevel > 0) { const o = c.createOscillator(), h = gain(r.toneLevel * 0.25); o.type = r.wave; o.frequency.value = r.tone; chain(o, h, out); if (r.sway > 0) lfo(h.gain, r.rate, r.toneLevel * 0.2 * r.sway); o.start(); kill.push(() => o.stop()); }
+        if (r.drops > 0) every(0.5 / r.drops, 2 / r.drops, () => tone(r.dropTone * rnd(0.8, 1.25), 0.4, 0.16, "sine", 0.005)); break;
+      }
       case "brown": case "pink": chain(loop(id), gain(id === "pink" ? 0.55 : 0.8), out); break;
     }
     const v = { out, panner, stop: () => { alive = false; kill.forEach((k) => { try { k(); } catch { /* المصدر متوقف أصلًا */ } }); out.disconnect(); panner.disconnect(); } };

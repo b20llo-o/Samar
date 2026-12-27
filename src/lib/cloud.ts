@@ -9,7 +9,7 @@ export const useAuth = create<{ user: User | null; ready: boolean; mod: boolean;
 export const LOCAL_ID = "local";
 export const myId = () => useAuth.getState().user?.id ?? (supa ? "" : LOCAL_ID);
 export const useCanPost = () => useAuth((s) => !supa || !!s.user);
-export const CREATIVE = ["character", "mix", "room", "design", "sound", "motion", "ui"];
+export const CREATIVE = ["character", "mix", "room", "design", "sound", "motion", "ui", "scene"];
 const box = <T,>(k: string) => ({ all: (): T[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]") as T[]; } catch { return []; } }, put: (v: T[]) => localStorage.setItem(k, JSON.stringify(v)) });
 const litems = box<Shared>("samar-items"), lmember = box<string>("samar-memberships");
 export const accessToken = async () => (supa ? (await supa.auth.getSession()).data.session?.access_token : undefined);
@@ -106,3 +106,7 @@ export const listMail = async (): Promise<Mail[]> => { if (!supa || !useAuth.get
 export const sendMail = async (recipient: string, kind: "text" | "gift", body: string) => { if (!supa) throw new Error("sign_in"); const { error } = await supa.from("messages").insert({ recipient, kind, body: body.slice(0, 2000), sender_name: useStore.getState().settings.displayName.slice(0, 40) }); if (error) throw error; };
 export const readMail = async (id: string) => { await supa?.from("messages").update({ read_at: new Date().toISOString() }).eq("id", id); };
 export const blockUser = async (blocked: string) => { if (supa) { const { error } = await supa.from("blocks").insert({ blocked }); if (error && error.code !== "23505") throw error; } };
+/** دخول بلا كلمة مرور: رابط يصل بالبريد. */
+export const signIn = async (email: string, back: string) => { if (!supa) throw new Error("off"); const { error } = await supa.auth.signInWithOtp({ email, options: { emailRedirectTo: back } }); if (error) throw error; };
+export const signOut = async () => { await supa?.auth.signOut(); };
+export const deleteAccount = async () => { if (!supa) return; const { error } = await supa.rpc("delete_account"); if (error) throw error; await supa.auth.signOut({ scope: "local" }); };

@@ -49,3 +49,5 @@ select u(1); update shared_items set body = '{"text":"new"}' where title = 'c1';
 do $$ begin for k in 2..6 loop perform u(k); insert into reports (item, reason) values ('10000000-0000-0000-0000-000000000001', 'r'); end loop; end $$;
 select u(7); select t(not exists (select 1 from shared_items where title = 'c1'), 'five reports hide an item until review');
 reset role; set role anon; select set_config('request.uid', '', false); select t(not exists (select 1 from shared_items where title in ('c1','private room','my answer')) and exists (select 1 from shared_items where title = 'class one'), 'visitors see public items only');
+
+reset role; set role authenticated; select u(1); select delete_account(); reset role; select t(not exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000001') and not exists (select 1 from shared_items where title = 'c1') and exists (select 1 from auth.users where id = '00000000-0000-0000-0000-000000000002'), 'account deletion removes only my data');

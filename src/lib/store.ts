@@ -1,7 +1,7 @@
 "use client";
 import { create } from "zustand";
 import { createJSONStorage, persist, type StateStorage } from "zustand/middleware";
-import { del, get, set as idbSet } from "idb-keyval";
+import { clear, del, entries, get, set as idbSet } from "idb-keyval";
 import type { Session, Counters } from "./rpg";
 import { dayKey } from "./rpg";
 import type { Card } from "./srs";
@@ -9,6 +9,7 @@ import type { MapNode, Question } from "./study-text";
 import { DEFAULT_CHARACTER, type CharacterSpec } from "@/engine/character/spec";
 import { DEFAULT_MIX, type Mix } from "@/engine/sound/catalog";
 import type { WorldState } from "@/engine/world/types";
+import type { Recipe, Step, Theme } from "./creations";
 import type { PlacedItem, RoomState } from "@/engine/room/types";
 
 export type Task = { id: string; title: string; project: string; done: boolean; doneAt?: number; due?: string; createdAt: number };
@@ -39,7 +40,7 @@ export type Data = {
   maps: MindMap[]; habits: Habit[]; grades: Grade[]; refs: Ref[]; exams: Exam[]; snippets: Snippet[]; goals: { id: string; text: string; done: boolean }[];
   books: Book[]; mixes: { id: string; name: string; mix: Mix }[]; mix: Mix; characters: CharacterSpec[]; activeCharacter: string;
   companions: Companion[]; activeCompanion?: string; room: RoomState; plants: Plant[]; pets: Pet[]; activePet?: string; photos: Photo[]; creations: Creation[];
-  letters: Letter[]; contacts: { id: string; name: string }[]; faculty?: string; studentNo?: string; skills: string[]; world: WorldState; languageScore: Record<string, number>; giftsOpened: string[]; seenIntro: boolean;
+  letters: Letter[]; contacts: { id: string; name: string }[]; theme?: Theme; recipe?: Recipe; recipeFile?: string; signature?: Step[]; faculty?: string; studentNo?: string; skills: string[]; world: WorldState; languageScore: Record<string, number>; giftsOpened: string[]; seenIntro: boolean;
 };
 type Listed = { [K in keyof Data]-?: Data[K] extends { id: string }[] ? K : never }[keyof Data] & keyof Data;
 type Items<K extends Listed> = NonNullable<Data[K]> extends (infer X)[] ? X : never;
@@ -117,6 +118,18 @@ export const counters = (s: Data): Counters => ({
   exams: s.exams.reduce((a, e) => a + e.results.length, 0), notes: s.notes.length, maps: s.maps.length,
   creations: s.creations.length + s.characters.length - 1 + s.mixes.length,
 });
-export const pickData = (s: Data): Data => Object.fromEntries((Object.keys(initial) as (keyof Data)[]).map((k) => [k, s[k]])) as Data;
+const OPTIONAL = ["activeCompanion", "activePet", "faculty", "studentNo", "theme", "recipe", "recipeFile", "signature"] as const;
+export const pickData = (s: Data): Data => Object.fromEntries(([...Object.keys(initial), ...OPTIONAL] as (keyof Data)[]).filter((k) => s[k] !== undefined).map((k) => [k, s[k]])) as Data;
 /** ملفات المستخدم (كتب، صور) تُحفظ منفصلة عن الحالة. */
 export const blobs = { put: (id: string, b: Blob) => idbSet(`blob:${id}`, b), get: (id: string) => get<Blob>(`blob:${id}`), del: (id: string) => del(`blob:${id}`) };
+
+/** نسخة كاملة: البيانات والملفات المرفوعة معًا في ملف ZIP واحد. */
+export async function exportAll(): Promise<Blob> { const { default: Z } = await import("jszip"), z = new Z(); z.file("samar.json", JSON.stringify(pickData(useStore.getState()), null, 1)); for (const [k, v] of await entries()) if (typeof k === "string" && k.startsWith("blob:") && v instanceof Blob) z.file(`files/${k.slice(5)}`, v, { comment: v.type }); return z.generateAsync({ type: "blob" }); }
+export async function importAll(f: Blob) {
+  const { default: Z } = await import("jszip"), z = await Z.loadAsync(f), j = z.file("samar.json"); if (!j) throw new Error("format"); const raw = JSON.parse(await j.async("string")) as Record<string, unknown>, out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(initial)) { const r = raw[k]; if (r === undefined || r === null) continue; if (Array.isArray(v) !== Array.isArray(r) || typeof v !== typeof r) throw new Error("format"); out[k] = v && typeof v === "object" && !Array.isArray(v) ? { ...v, ...(r as object) } : r; }
+  for (const k of OPTIONAL) if (raw[k] !== undefined) out[k] = raw[k];
+  for (const e of Object.values(z.files)) if (!e.dir && e.name.startsWith("files/")) await idbSet(`blob:${e.name.slice(6)}`, new Blob([await e.async("arraybuffer")], { type: e.comment ?? "" }));
+  useStore.setState(out as Partial<Data>);
+}
+export async function eraseAll() { await clear(); Object.keys(localStorage).filter((k) => k.startsWith("samar")).forEach((k) => localStorage.removeItem(k)); }

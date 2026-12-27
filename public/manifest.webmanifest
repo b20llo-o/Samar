@@ -1,0 +1,11 @@
+{
+  "name": "سَمَر Samar",
+  "short_name": "سَمَر",
+  "description": "عالم افتراضي تدرس فيه مع شخصيتك ورفاقك",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0D111C",
+  "theme_color": "#0D111C",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

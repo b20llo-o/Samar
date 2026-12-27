@@ -7,7 +7,7 @@ create table public.user_state (
 create table public.moderators (user_id uuid primary key references auth.users on delete cascade);
 create table public.shared_items (
   id uuid primary key default gen_random_uuid(),
-  kind text not null check (kind in ('character','mix','room','design','sound','motion','ui','studyroom','guild','challenge','club','class','lecture','workshop','contest','discussion','poetry','reading','comment','assignment','submission','material','review')),
+  kind text not null check (kind in ('character','mix','room','design','sound','motion','ui','scene','studyroom','guild','challenge','club','class','lecture','workshop','contest','discussion','poetry','reading','comment','assignment','submission','material','review')),
   owner uuid not null default auth.uid() references auth.users on delete cascade,
   owner_name text not null default '' check (char_length(owner_name) <= 40),
   title text not null check (char_length(title) between 1 and 160),
@@ -64,14 +64,14 @@ begin
   if tg_op = 'INSERT' then
     new.owner := auth.uid(); new.created_at := now();
     -- أعمال المتجر تنتظر المراجعة، والنقاش والصفوف والغرف تظهر فورًا وتخضع للبلاغات
-    new.status := case when new.kind in ('character','mix','room','design','sound','motion','ui') then 'pending' else 'approved' end;
-    if new.kind in ('character','mix','room','design','sound','motion','ui') and new.license = '' then raise exception 'license required'; end if;
+    new.status := case when new.kind in ('character','mix','room','design','sound','motion','ui','scene') then 'pending' else 'approved' end;
+    if new.kind in ('character','mix','room','design','sound','motion','ui','scene') and new.license = '' then raise exception 'license required'; end if;
     if new.kind in ('assignment','material') and not public.owns(new.parent) then raise exception 'only the teacher can post this'; end if;
     if new.kind in ('comment','submission','review') and (new.parent is null or not public.can_see(new.parent)) then raise exception 'parent not visible'; end if;
     if (select count(*) from public.shared_items where owner = new.owner and created_at > now() - interval '1 hour') >= 60 then raise exception 'slow down'; end if;
   else
     new.id := old.id; new.owner := old.owner; new.kind := old.kind; new.parent := old.parent; new.created_at := old.created_at;
-    if not public.is_moderator() and coalesce(current_setting('samar.system', true), '') <> '1' then new.status := case when old.kind in ('character','mix','room','design','sound','motion','ui') and (new.body, new.title) is distinct from (old.body, old.title) then 'pending' else old.status end; end if;
+    if not public.is_moderator() and coalesce(current_setting('samar.system', true), '') <> '1' then new.status := case when old.kind in ('character','mix','room','design','sound','motion','ui','scene') and (new.body, new.title) is distinct from (old.body, old.title) then 'pending' else old.status end; end if;
   end if;
   return new;
 end $$;
@@ -137,7 +137,10 @@ grant select, insert, delete on public.messages to authenticated; grant update (
 grant select, insert on public.reports to authenticated;
 revoke execute on all functions in schema public from public;
 grant execute on function public.is_moderator(), public.is_member(uuid), public.owns(uuid), public.can_see(uuid), public.code(public.shared_items) to anon, authenticated;
-grant execute on function public.join_by_code(text), public.take_ai_credit(int) to authenticated;
+-- حذف الحساب يحذف كل ما يتبعه (on delete cascade)
+create function public.delete_account() returns void language sql security definer set search_path = '' as $$ delete from auth.users where id = (select auth.uid()) $$;
+revoke execute on function public.delete_account() from public;
+grant execute on function public.join_by_code(text), public.take_ai_credit(int), public.delete_account() to authenticated;
 
 -- قنوات الغرف خاصة: لا يدخلها إلا من يرى الغرفة
 create policy room_read on realtime.messages for select to authenticated using (realtime.topic() like 'room:%' and public.can_see(nullif(substring(realtime.topic() from '^room:([0-9a-f-]{36})$'), '')::uuid));

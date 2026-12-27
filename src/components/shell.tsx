@@ -13,10 +13,11 @@ import { MORE, NAV } from "@/lib/nav";
 import { activeOccasions } from "@/lib/occasions";
 import { dayKey } from "@/lib/rpg";
 import { useCast, useStage, useWorld } from "@/lib/scene";
-import { useStore } from "@/lib/store";
+import { DEFAULT_RECIPE } from "@/lib/creations";
+import { blobs, useStore } from "@/lib/store";
 import { clock, restoreTimer, useTimer } from "@/lib/timer";
 import { Icon } from "./icons";
-import { Btn, Modal, Toasts } from "./ui";
+import { Btn, Modal, toast, Toasts } from "./ui";
 const World = dynamic(() => import("@/engine/world/world"), { ssr: false });
 /** clear: المشهد هو الصفحة. none: للصفحة مشهدها الخاص فلا نُبقي سياقين لـ WebGL. */
 const CLEAR = new Set(["", "world", "session", "companion"]), NONE = new Set(["studio", "room", "life", "walk"]);
@@ -45,7 +46,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     {!landing && <div className={clsx("fixed bottom-3 z-20 hidden transition-opacity duration-500 lg:block start-24 end-4", cinema && "opacity-0 hover:opacity-100 focus-within:opacity-100")}><SoundBar /></div>}
     {!landing && <nav aria-label={t("التنقل السفلي", "Bottom navigation", "Alt gezinme")} className={clsx("glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-x-0 border-b-0 pb-[env(safe-area-inset-bottom)] lg:hidden", cinema && "opacity-15 focus-within:opacity-100")}>{["/world", "/session", "/desk", "/companion"].map((h) => NAV.find((n) => n.href === h)!).map((n) => <Link key={n.href} href={`/${loc}${n.href}`} aria-current={is(n.href) ? "page" : undefined} className={clsx("grid justify-items-center gap-0.5 py-2 text-[11px]", is(n.href) ? "text-amber" : "text-mist")}><Icon n={n.icon} s={20} />{t(n.name)}</Link>)}<button type="button" onClick={() => setMore(true)} className="grid justify-items-center gap-0.5 py-2 text-[11px] text-mist"><Icon n="LayoutGrid" s={20} />{t("المزيد", "More", "Daha")}</button></nav>}
     <Modal open={more} onClose={() => setMore(false)} title={t("كل الأقسام", "All sections", "Tüm bölümler")}><div className="grid grid-cols-3 gap-2">{[...NAV, ...MORE].map((n) => <Link key={n.href} href={`/${loc}${n.href}`} className="grid justify-items-center gap-1.5 rounded-xl bg-white/6 px-1 py-3 text-center text-xs"><Icon n={n.icon} s={21} className="text-amber" />{t(n.name)}</Link>)}</div><div className="mt-4"><SoundBar flat /></div></Modal>
-    <Toasts /><SoundSync />
+    <Toasts /><SoundSync /><ThemeSync /><Reminders />
   </>;
 }
 const Ember = () => <svg viewBox="0 0 24 24" className="size-6" aria-hidden><path d="M12 2c1 4 6 6 6 12a6 6 0 0 1-12 0c0-3 2-4 2.6-7C10 8 11 5 12 2z" fill="#F5C26B" /><path d="M12 11c.6 2 3 3 3 5.6a3 3 0 0 1-6 0c0-2 2-3 3-5.6z" fill="#fff4d8" /></svg>;
@@ -57,7 +58,16 @@ function Stage({ dim }: { dim: boolean }) {
   useEffect(() => { if (!dim) { setFrozen(false); return; } const i = setTimeout(() => setFrozen(true), 3500); return () => clearTimeout(i); }, [dim, w.place]);
   return <div className="absolute inset-0" aria-hidden><World state={w} me={cast.me} mates={cast.mates} effects={dim && fx === "full" ? "soft" : fx} frozen={frozen} interactive={!dim} canvasRef={(c) => useStage.setState({ canvas: c })}>{o && <Decor place={w.place} o={o} />}{pet && <ScenePet place={w.place} pet={pet} />}</World></div>;
 }
+/** تذكير قبل الموعد بعشر دقائق، ما دام الموقع مفتوحًا في نافذة. */
+function Reminders() {
+  const t = useT(), on = useStore((s) => s.settings.reminders), ev = useStore((s) => s.events);
+  useEffect(() => { if (!on) return; const k = "samar-reminded", f = () => { const now = Date.now(), seen = JSON.parse(localStorage.getItem(k) ?? "[]") as string[]; for (const e of ev) { if (!e.time || e.done || seen.includes(e.id)) continue; const m = (Date.parse(`${e.date}T${e.time}`) - now) / 6e4; if (m > 0 && m <= 10) { localStorage.setItem(k, JSON.stringify([...seen, e.id].slice(-200))); const x = t(`بعد ${Math.ceil(m)} دقائق: ${e.title}`, `In ${Math.ceil(m)} minutes: ${e.title}`, `${Math.ceil(m)} dakika sonra: ${e.title}`); toast(x, "Bell"); if (typeof Notification !== "undefined" && Notification.permission === "granted" && document.hidden) new Notification(x); } } }; f(); const i = setInterval(f, 30000); return () => clearInterval(i); }, [on, ev, t]);
+  return null;
+}
+/** سمة المستخدم تبدل متغيرات الألوان نفسها، فتشمل كل الصفحات. */
+function ThemeSync() { const th = useStore((s) => s.theme); useEffect(() => { const st = document.documentElement.style, k = ["midnight", "night", "lavender", "amber", "moon"] as const; k.forEach((x) => (th ? st.setProperty(`--color-${x}`, th[x]) : st.removeProperty(`--color-${x}`))); }, [th]); return null; }
 function SoundSync() {
+  const recipe = useStore((s) => s.recipe), rf = useStore((s) => s.recipeFile); useEffect(() => { if (!recipe && !rf) return; void (async () => { const b = rf ? await blobs.get(rf) : undefined; await sound.setRecipe(recipe ?? DEFAULT_RECIPE, await b?.arrayBuffer()); })().catch(() => undefined); }, [recipe, rf]);
   const w = useWorld(), mix = useStore((s) => s.mix), pl = placeOf(w.place);
   useEffect(() => sound.setMix(weatherMix(mix, w.weather, pl, w.fire)), [mix, w.weather, w.fire, pl]);
   useEffect(() => { sound.setRoom(pl.reverb); SOUNDS.forEach((s) => sound.setPosition(s.id as SoundId, pl.sources[s.id] ?? s.pos)); }, [pl]);

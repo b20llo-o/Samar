@@ -1,2 +1,2 @@
-export type PlacedItem = { id: string; kind: string; x: number; z: number; rot: number; color?: string; floor: number; wall?: boolean };
+export type PlacedItem = { id: string; kind: string; x: number; z: number; rot: number; color?: string; floor: number; wall?: boolean; /** إطارات لوحة رسمها المستخدم */ art?: string[]; fps?: number; /** ملف نموذج محفوظ على هذا الجهاز */ ref?: string };
 export type RoomState = { type: "room" | "palace" | "library" | "cafe"; floors: number; size: number; floorMat: string; wallMat: string; windowKind: string; doorKind: string; items: PlacedItem[] };

@@ -30,8 +30,8 @@
   input[type="checkbox"], input[type="radio"] { accent-color: var(--color-lavender); width: 17px; height: 17px; }
 }
 @layer components {
-  .glass { background: rgb(19 25 41 / 0.72); backdrop-filter: blur(18px) saturate(1.25); border: 1px solid var(--color-line); }
-  .panel { background: rgb(22 28 46 / 0.78); border: 1px solid var(--color-line); border-radius: 16px; }
+  .glass { background: color-mix(in srgb, color-mix(in srgb, var(--color-night) 45%, var(--color-midnight)) 72%, transparent); backdrop-filter: blur(18px) saturate(1.25); border: 1px solid var(--color-line); }
+  .panel { background: color-mix(in srgb, color-mix(in srgb, var(--color-night) 65%, var(--color-midnight)) 78%, transparent); border: 1px solid var(--color-line); border-radius: 16px; }
   .field { background: rgb(9 12 21 / 0.6); border: 1px solid rgb(170 176 198 / 0.24); border-radius: 10px; padding: 0.5rem 0.75rem; width: 100%; color: var(--color-moon); }
   .field::placeholder { color: #8088a3; }
   .field:focus { outline: 2px solid var(--color-lavender); outline-offset: 0; }
