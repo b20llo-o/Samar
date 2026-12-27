@@ -100,3 +100,9 @@ export class Voice {
   }
   stop() { this.room.send("voice", { t: "bye" }); [...this.pcs.keys()].forEach((k) => this.drop(k)); this.stream?.getTracks().forEach((t) => t.stop()); this.stream = undefined; }
 }
+
+export type Mail = { id: string; sender: string; sender_name: string; recipient: string; kind: "text" | "gift"; body: string; read_at: string | null; created_at: string };
+export const listMail = async (): Promise<Mail[]> => { if (!supa || !useAuth.getState().user) return []; const { data, error } = await supa.from("messages").select("*").order("created_at", { ascending: false }).limit(200); if (error) throw error; return data as Mail[]; };
+export const sendMail = async (recipient: string, kind: "text" | "gift", body: string) => { if (!supa) throw new Error("sign_in"); const { error } = await supa.from("messages").insert({ recipient, kind, body: body.slice(0, 2000), sender_name: useStore.getState().settings.displayName.slice(0, 40) }); if (error) throw error; };
+export const readMail = async (id: string) => { await supa?.from("messages").update({ read_at: new Date().toISOString() }).eq("id", id); };
+export const blockUser = async (blocked: string) => { if (supa) { const { error } = await supa.from("blocks").insert({ blocked }); if (error && error.code !== "23505") throw error; } };

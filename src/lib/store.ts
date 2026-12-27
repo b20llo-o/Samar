@@ -27,6 +27,7 @@ export type Companion = { id: string; name: string; characterId: string; type: s
 export type Plant = { id: string; kind: string; plantedAt: number; growth: number; slot: number };
 export type Pet = { id: string; kind: string; name: string; color: string; fed: number };
 export type Photo = { id: string; at: number; caption: string; place: string };
+export type Letter = { id: string; text: string; openAt: string; at: number; read?: boolean };
 export type Creation = { id: string; kind: string; name: string; data: unknown; at: number; license: string; published?: boolean };
 export type Settings = {
   effects: "full" | "soft" | "simple"; realTime: boolean; occasions: string[]; dailyGoal: number; companionSilent: boolean;
@@ -38,7 +39,7 @@ export type Data = {
   maps: MindMap[]; habits: Habit[]; grades: Grade[]; refs: Ref[]; exams: Exam[]; snippets: Snippet[]; goals: { id: string; text: string; done: boolean }[];
   books: Book[]; mixes: { id: string; name: string; mix: Mix }[]; mix: Mix; characters: CharacterSpec[]; activeCharacter: string;
   companions: Companion[]; activeCompanion?: string; room: RoomState; plants: Plant[]; pets: Pet[]; activePet?: string; photos: Photo[]; creations: Creation[];
-  faculty?: string; studentNo?: string; skills: string[]; world: WorldState; languageScore: Record<string, number>; giftsOpened: string[]; seenIntro: boolean;
+  letters: Letter[]; contacts: { id: string; name: string }[]; faculty?: string; studentNo?: string; skills: string[]; world: WorldState; languageScore: Record<string, number>; giftsOpened: string[]; seenIntro: boolean;
 };
 type Listed = { [K in keyof Data]-?: Data[K] extends { id: string }[] ? K : never }[keyof Data] & keyof Data;
 type Items<K extends Listed> = NonNullable<Data[K]> extends (infer X)[] ? X : never;
@@ -62,7 +63,7 @@ export const initial: Data = {
   sessions: [], tasks: [], events: [], notes: [], decks: [], cards: [], reviews: 0, maps: [], habits: [], grades: [], refs: [], exams: [], snippets: [], goals: [], books: [], mixes: [],
   mix: DEFAULT_MIX, characters: [DEFAULT_CHARACTER], activeCharacter: DEFAULT_CHARACTER.id, companions: [],
   room: { type: "room", floors: 1, size: 6, floorMat: "oak", wallMat: "plaster", windowKind: "wide", doorKind: "wood", items: [it("a", "desk", 0, -2, 0), it("b", "chair", 0, -1.1, 2), it("c", "bookshelf", -2.4, -2.5, 0), it("d", "bed", 2, 0.6, 0), it("e", "rug", 0, 0.6, 0), it("f", "plant", 2.5, -2.4, 0), it("g", "lamp", 0.6, -2.1, 0), it("h", "wallclock", -1.2, -3, 0, undefined, true), it("w", "window", 0.2, -3, 0, undefined, true), it("i", "calendar", 2.2, -3, 0, undefined, true), it("j", "board", -3, 0, 1, undefined, true)] },
-  plants: [], pets: [], photos: [], creations: [], skills: [], languageScore: {}, giftsOpened: [], seenIntro: false,
+  plants: [], pets: [], photos: [], creations: [], letters: [], contacts: [], skills: [], languageScore: {}, giftsOpened: [], seenIntro: false,
   world: { place: "camp", hour: 21, season: "summer", weather: "clear", windowOpen: false, fire: true, lamps: 0.8, people: 0.6, cam: 0 },
 };
 
