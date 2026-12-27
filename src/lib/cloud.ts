@@ -4,7 +4,14 @@ import { create } from "zustand";
 import { pickData, useStore, uid, type Data } from "./store";
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const supa: SupabaseClient | null = url && key ? createClient(url, key) : null;
-export const useAuth = create<{ user: User | null; ready: boolean; mod: boolean; sync: "off" | "idle" | "saving" | "error"; at?: number }>(() => ({ user: null, ready: !supa, mod: false, sync: "off" }));
+export const useAuth = create<{ user: User | null; ready: boolean; mod: boolean; sync: "off" | "idle" | "saving" | "error"; at?: number }>(() => ({ user: null, ready: !supa, mod: !supa, sync: "off" }));
+/** من دون خادم يعمل المجتمع محليًا على هذا الجهاز بالواجهة نفسها، فلا تتغير الصفحات عند ربطه. */
+export const LOCAL_ID = "local";
+export const myId = () => useAuth.getState().user?.id ?? (supa ? "" : LOCAL_ID);
+export const useCanPost = () => useAuth((s) => !supa || !!s.user);
+export const CREATIVE = ["character", "mix", "room", "design", "sound", "motion", "ui"];
+const box = <T,>(k: string) => ({ all: (): T[] => { try { return JSON.parse(localStorage.getItem(k) ?? "[]") as T[]; } catch { return []; } }, put: (v: T[]) => localStorage.setItem(k, JSON.stringify(v)) });
+const litems = box<Shared>("samar-items"), lmember = box<string>("samar-memberships");
 export const accessToken = async () => (supa ? (await supa.auth.getSession()).data.session?.access_token : undefined);
 
 /** دمج أول دخول: لا يضيع شيء من الجهاز ولا من الحساب. */
@@ -35,26 +42,30 @@ export type Shared = { id: string; kind: string; owner: string; owner_name: stri
 const COLS = "id,kind,owner,owner_name,title,body,status,visibility,license,lang,parent,created_at";
 /** بوابة المجتمع. البحث هنا في PostgreSQL، وتبديله بـ OpenSearch لاحقًا يمس هذه الدالة وحدها. */
 export async function listShared(p: { kind?: string | string[]; q?: string; parent?: string; mine?: boolean; status?: string; limit?: number }): Promise<Shared[]> {
-  if (!supa) return []; let r = supa.from("shared_items").select(COLS).order("created_at", { ascending: false }).limit(p.limit ?? 60);
+  if (!supa) { const q = p.q?.trim().toLowerCase(); return litems.all().filter((x) => (!p.kind || (Array.isArray(p.kind) ? p.kind.includes(x.kind) : x.kind === p.kind)) && (!p.parent || x.parent === p.parent) && (!p.status || x.status === p.status) && (!q || `${x.title} ${JSON.stringify(x.body.text ?? "")}`.toLowerCase().includes(q))).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, p.limit ?? 60); }
+  let r = supa.from("shared_items").select(COLS).order("created_at", { ascending: false }).limit(p.limit ?? 60);
   if (p.kind) r = Array.isArray(p.kind) ? r.in("kind", p.kind) : r.eq("kind", p.kind); if (p.parent) r = r.eq("parent", p.parent); if (p.mine) r = r.eq("owner", useAuth.getState().user?.id ?? "00000000-0000-0000-0000-000000000000"); if (p.status) r = r.eq("status", p.status);
   if (p.q?.trim()) r = r.textSearch("search", p.q.trim(), { type: "websearch", config: "simple" });
   const { data, error } = await r; if (error) throw error; return data as Shared[];
 }
 export async function share(x: { kind: string; title: string; body?: Record<string, unknown>; visibility?: "public" | "private"; license?: string; parent?: string; lang?: string }) {
-  const u = useAuth.getState().user; if (!supa || !u) throw new Error("sign_in");
+  if (!supa) { const i: Shared = { id: uid(), kind: x.kind, owner: LOCAL_ID, owner_name: useStore.getState().settings.displayName, title: x.title.slice(0, 160), body: x.body ?? {}, status: CREATIVE.includes(x.kind) ? "pending" : "approved", visibility: x.visibility ?? "public", license: x.license ?? "", lang: x.lang ?? "ar", parent: x.parent ?? null, created_at: new Date().toISOString() }; i.code = i.visibility === "private" ? i.id.replace(/-/g, "").slice(0, 10).toUpperCase() : null; litems.put([...litems.all(), i]); if (!i.parent) lmember.put([...lmember.all(), i.id]); return i; }
+  const u = useAuth.getState().user; if (!u) throw new Error("sign_in");
   const { data, error } = await supa.from("shared_items").insert({ kind: x.kind, title: x.title.slice(0, 160), body: x.body ?? {}, visibility: x.visibility ?? "public", license: x.license ?? "", parent: x.parent ?? null, lang: x.lang ?? "ar", owner_name: (useStore.getState().settings.displayName || "").slice(0, 40) }).select(COLS).single(); if (error) throw error; return { ...(data as Shared), code: x.visibility === "private" ? await inviteCode((data as Shared).id) : null };
 }
 export const inviteCode = async (id: string) => (await supa?.from("shared_items").select("code").eq("id", id).maybeSingle())?.data?.code as string | null | undefined;
-export const unshare = async (id: string) => { if (supa) { const { error } = await supa.from("shared_items").delete().eq("id", id); if (error) throw error; } };
-export const setStatus = async (id: string, status: "approved" | "rejected") => { if (supa) { const { error } = await supa.from("shared_items").update({ status }).eq("id", id); if (error) throw error; } };
+export const unshare = async (id: string) => { if (!supa) litems.put(litems.all().filter((x) => x.id !== id && x.parent !== id)); else { const { error } = await supa.from("shared_items").delete().eq("id", id); if (error) throw error; } };
+export const setStatus = async (id: string, status: "approved" | "rejected") => { if (!supa) litems.put(litems.all().map((x) => (x.id === id ? { ...x, status } : x))); else { const { error } = await supa.from("shared_items").update({ status }).eq("id", id); if (error) throw error; } };
 export const report = async (item: string, reason: string) => { if (supa) { const { error } = await supa.from("reports").insert({ item, reason: reason.slice(0, 500) }); if (error) throw error; } };
-export const joinItem = async (item: string) => { if (supa) { const { error } = await supa.from("memberships").upsert({ item }, { onConflict: "item,user_id", ignoreDuplicates: true }); if (error) throw error; } };
-export const leaveItem = async (item: string) => { if (supa) { const { error } = await supa.from("memberships").delete().eq("item", item).eq("user_id", useAuth.getState().user!.id); if (error) throw error; } };
-export const joinCode = async (code: string) => { if (!supa) throw new Error("sign_in"); const { data, error } = await supa.rpc("join_by_code", { c: code.trim().toUpperCase() }); if (error) throw error; return data as string | null; };
-export const myMemberships = async () => { if (!supa || !useAuth.getState().user) return []; const { data } = await supa.from("memberships").select("item").eq("user_id", useAuth.getState().user!.id); return (data ?? []).map((x) => x.item as string); };
+export const joinItem = async (item: string) => { if (!supa) lmember.put([...new Set([...lmember.all(), item])]); else { const { error } = await supa.from("memberships").upsert({ item }, { onConflict: "item,user_id", ignoreDuplicates: true }); if (error) throw error; } };
+export const leaveItem = async (item: string) => { if (!supa) lmember.put(lmember.all().filter((x) => x !== item)); else { const { error } = await supa.from("memberships").delete().eq("item", item).eq("user_id", useAuth.getState().user!.id); if (error) throw error; } };
+export const joinCode = async (code: string) => { if (!supa) { const i = litems.all().find((x) => x.code === code.trim().toUpperCase()); if (i) await joinItem(i.id); return i?.id ?? null; } const { data, error } = await supa.rpc("join_by_code", { c: code.trim().toUpperCase() }); if (error) throw error; return data as string | null; };
+export const members = async (item: string) => { if (!supa) return lmember.all().includes(item) ? [LOCAL_ID] : []; const { data } = await supa.from("memberships").select("user_id").eq("item", item).limit(500); return (data ?? []).map((x) => x.user_id as string); };
+export const getItem = async (id: string) => (supa ? ((await supa.from("shared_items").select(COLS).eq("id", id).maybeSingle()).data as Shared | null) : litems.all().find((x) => x.id === id) ?? null);
+export const myMemberships = async () => { if (!supa) return lmember.all(); if (!useAuth.getState().user) return []; const { data } = await supa.from("memberships").select("item").eq("user_id", useAuth.getState().user!.id); return (data ?? []).map((x) => x.item as string); };
 
 /** طبقة الاتصال المباشر. تعمل عبر Supabase Realtime، ومن دونه بين نوافذ الجهاز نفسه. */
-export type Peer = { id: string; name: string; spec?: unknown; state: "focus" | "break" | "idle"; subject?: string; since: number; joined: number };
+export type Peer = { id: string; name: string; spec?: unknown; state: string; subject?: string; since: number; joined: number };
 export type Room = { me: string; send: (type: string, data: unknown, to?: string) => void; update: (p: Partial<Peer>) => void; leave: () => void; local: boolean };
 export function joinRoom(id: string, me: Omit<Peer, "id" | "joined">, on: { peers: (p: Peer[]) => void; msg: (type: string, data: unknown, from: string) => void; error?: () => void }): Room {
   let self: Peer = { ...me, id: uid(), joined: Date.now() }; const user = useAuth.getState().user;
@@ -65,10 +76,10 @@ export function joinRoom(id: string, me: Omit<Peer, "id" | "joined">, on: { peer
   }
   const bc = new BroadcastChannel(`samar-room-${id}`), seen = new Map<string, { p: Peer; t: number }>();
   const emit = () => { const n = Date.now(); seen.forEach((v, k) => { if (n - v.t > 5000) seen.delete(k); }); on.peers([self, ...[...seen.values()].map((v) => v.p)].sort((a, b) => a.joined - b.joined)); };
-  const beat = () => { bc.postMessage({ k: "hi", p: self }); emit(); };
+  let dead = false; const beat = () => { if (dead) return; bc.postMessage({ k: "hi", p: self }); emit(); };
   bc.onmessage = ({ data: d }) => { if (d.k === "hi") { const fresh = !seen.has(d.p.id); seen.set(d.p.id, { p: d.p, t: Date.now() }); emit(); if (fresh) beat(); } else if (d.k === "bye") { seen.delete(d.id); emit(); } else if (d.k === "m" && (!d.to || d.to === self.id)) on.msg(d.type, d.data, d.from); };
   const i = setInterval(beat, 1800); setTimeout(beat, 0);
-  return { me: self.id, local: true, send: (type, data, to) => bc.postMessage({ k: "m", type, data, to, from: self.id }), update: (p) => { self = { ...self, ...p }; beat(); }, leave: () => { clearInterval(i); bc.postMessage({ k: "bye", id: self.id }); bc.close(); } };
+  return { me: self.id, local: true, send: (type, data, to) => void (!dead && bc.postMessage({ k: "m", type, data, to, from: self.id })), update: (p) => { self = { ...self, ...p }; beat(); }, leave: () => { if (dead) return; dead = true; clearInterval(i); bc.postMessage({ k: "bye", id: self.id }); bc.close(); } };
 }
 /** صوت مباشر بين المشاركين (WebRTC)، والإشارات تمر عبر الغرفة نفسها. */
 export class Voice {

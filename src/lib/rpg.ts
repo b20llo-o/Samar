@@ -82,18 +82,20 @@ export const SKILLS: Skill[] = [
   { id: "art3", branch: 2, cost: 3, needs: "art2", name: l("صانع العوالم", "World maker", "Dünya kurucu"), desc: l("طابق إضافي في المنزل", "An extra floor for your home", "Evine ek kat") },
 ];
 
+/** نقطة مهارة كل مستويين. */
+export const skillPoints = (level: number, owned: string[]) => Math.floor(level / 2) - SKILLS.filter((s) => owned.includes(s.id)).reduce((a, s) => a + s.cost, 0);
 export type BadgeCtx = { hours: number; days: number; c: Counters; sessions: Session[] };
 export const BADGES: { id: string; icon: string; name: L; desc: L; ok: (x: BadgeCtx) => boolean }[] = [
-  { id: "first", icon: "🔥", name: l("أول جمرة", "First ember", "İlk kor"), desc: l("أكمل جلسة واحدة", "Finish one session", "Bir oturum tamamla"), ok: (x) => x.sessions.some((s) => s.completed) },
-  { id: "h10", icon: "🕯️", name: l("عشر ساعات", "Ten hours", "On saat"), desc: l("ادرس 10 ساعات", "Study 10 hours", "10 saat çalış"), ok: (x) => x.hours >= 10 },
-  { id: "h100", icon: "🌙", name: l("مئة ساعة", "Hundred hours", "Yüz saat"), desc: l("ادرس 100 ساعة", "Study 100 hours", "100 saat çalış"), ok: (x) => x.hours >= 100 },
-  { id: "d7", icon: "📅", name: l("سبعة أيام", "Seven days", "Yedi gün"), desc: l("سبعة أيام نشاط، متصلة أو متفرقة", "Seven active days, in a row or not", "Ardışık olsun olmasın yedi aktif gün"), ok: (x) => x.days >= 7 },
-  { id: "d30", icon: "🗓️", name: l("شهر من السَّمَر", "A month of nights", "Bir aylık sohbet"), desc: l("ثلاثون يوم نشاط", "Thirty active days", "Otuz aktif gün"), ok: (x) => x.days >= 30 },
-  { id: "t25", icon: "✅", name: l("منجِز", "Finisher", "Bitirici"), desc: l("أنجز 25 مهمة", "Complete 25 tasks", "25 görev bitir"), ok: (x) => x.c.tasksDone >= 25 },
-  { id: "r100", icon: "🃏", name: l("ذاكرة حية", "Living memory", "Canlı hafıza"), desc: l("راجع 100 بطاقة", "Review 100 cards", "100 kart tekrar et"), ok: (x) => x.c.reviews >= 100 },
-  { id: "b1", icon: "📖", name: l("قارئ", "Reader", "Okur"), desc: l("أنهِ كتابًا", "Finish a book", "Bir kitap bitir"), ok: (x) => x.c.booksDone >= 1 },
-  { id: "dawn", icon: "🌅", name: l("السادسة صباحًا", "Six in the morning", "Sabahın altısı"), desc: l("ابدأ جلسة بين 5 و7 صباحًا", "Start a session between 5 and 7am", "5-7 arası bir oturum başlat"), ok: (x) => x.sessions.some((s) => { const h = new Date(s.start).getHours(); return h >= 5 && h < 7; }) },
-  { id: "travel", icon: "🧭", name: l("رحّالة", "Traveller", "Gezgin"), desc: l("ادرس في خمسة أماكن", "Study in five places", "Beş yerde çalış"), ok: (x) => new Set(x.sessions.map((s) => s.place)).size >= 5 },
-  { id: "rest", icon: "🛌", name: l("راحة مستحقة", "Well-earned rest", "Hak edilmiş dinlenme"), desc: l("عُد إلى الدراسة بعد يومي راحة", "Come back after two days of rest", "İki gün dinlenip geri dön"), ok: (x) => { const k = [...new Set(x.sessions.map((s) => dayKey(s.start)))].sort().map((d) => Date.parse(d)); return k.some((d, i) => i > 0 && d - k[i - 1] >= 3 * 864e5 - 36e5 && d - k[i - 1] < 9 * 864e5); } },
-  { id: "maker", icon: "🎨", name: l("صانع", "Maker", "Yapımcı"), desc: l("اصنع ثلاثة أعمال", "Make three creations", "Üç eser üret"), ok: (x) => x.c.creations >= 3 },
+  { id: "first", icon: "Flame", name: l("أول جمرة", "First ember", "İlk kor"), desc: l("أكمل جلسة واحدة", "Finish one session", "Bir oturum tamamla"), ok: (x) => x.sessions.some((s) => s.completed) },
+  { id: "h10", icon: "Timer", name: l("عشر ساعات", "Ten hours", "On saat"), desc: l("ادرس 10 ساعات", "Study 10 hours", "10 saat çalış"), ok: (x) => x.hours >= 10 },
+  { id: "h100", icon: "Moon", name: l("مئة ساعة", "Hundred hours", "Yüz saat"), desc: l("ادرس 100 ساعة", "Study 100 hours", "100 saat çalış"), ok: (x) => x.hours >= 100 },
+  { id: "d7", icon: "CalendarDays", name: l("سبعة أيام", "Seven days", "Yedi gün"), desc: l("سبعة أيام نشاط، متصلة أو متفرقة", "Seven active days, in a row or not", "Ardışık olsun olmasın yedi aktif gün"), ok: (x) => x.days >= 7 },
+  { id: "d30", icon: "Tent", name: l("شهر من السَّمَر", "A month of nights", "Bir aylık sohbet"), desc: l("ثلاثون يوم نشاط", "Thirty active days", "Otuz aktif gün"), ok: (x) => x.days >= 30 },
+  { id: "t25", icon: "Check", name: l("منجِز", "Finisher", "Bitirici"), desc: l("أنجز 25 مهمة", "Complete 25 tasks", "25 görev bitir"), ok: (x) => x.c.tasksDone >= 25 },
+  { id: "r100", icon: "SquareStack", name: l("ذاكرة حية", "Living memory", "Canlı hafıza"), desc: l("راجع 100 بطاقة", "Review 100 cards", "100 kart tekrar et"), ok: (x) => x.c.reviews >= 100 },
+  { id: "b1", icon: "BookOpen", name: l("قارئ", "Reader", "Okur"), desc: l("أنهِ كتابًا", "Finish a book", "Bir kitap bitir"), ok: (x) => x.c.booksDone >= 1 },
+  { id: "dawn", icon: "Sunrise", name: l("السادسة صباحًا", "Six in the morning", "Sabahın altısı"), desc: l("ابدأ جلسة بين 5 و7 صباحًا", "Start a session between 5 and 7am", "5-7 arası bir oturum başlat"), ok: (x) => x.sessions.some((s) => { const h = new Date(s.start).getHours(); return h >= 5 && h < 7; }) },
+  { id: "travel", icon: "Compass", name: l("رحّالة", "Traveller", "Gezgin"), desc: l("ادرس في خمسة أماكن", "Study in five places", "Beş yerde çalış"), ok: (x) => new Set(x.sessions.map((s) => s.place)).size >= 5 },
+  { id: "rest", icon: "HeartPulse", name: l("راحة مستحقة", "Well-earned rest", "Hak edilmiş dinlenme"), desc: l("عُد إلى الدراسة بعد يومي راحة", "Come back after two days of rest", "İki gün dinlenip geri dön"), ok: (x) => { const k = [...new Set(x.sessions.map((s) => dayKey(s.start)))].sort().map((d) => Date.parse(d)); return k.some((d, i) => i > 0 && d - k[i - 1] >= 3 * 864e5 - 36e5 && d - k[i - 1] < 9 * 864e5); } },
+  { id: "maker", icon: "Palette", name: l("صانع", "Maker", "Yapımcı"), desc: l("اصنع ثلاثة أعمال", "Make three creations", "Üç eser üret"), ok: (x) => x.c.creations >= 3 },
 ];
