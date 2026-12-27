@@ -40,3 +40,11 @@
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
 [data-effects="simple"] .glass, [data-effects="simple"] .panel { backdrop-filter: none; background: #161c2e; }
 [data-effects="simple"] * { animation: none !important; transition: none !important; }
+.textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; transform-origin: 0 0; z-index: 1; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) { font-size: calc(var(--text-scale-factor) * var(--font-height)); --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv)); }
+.textLayer .markedContent { display: contents; }
+.textLayer ::selection { background: rgb(80 110 255 / 0.35); }
+.prose-note :is(h1, h2, h3) { font-family: var(--font-display); font-weight: 400; margin: 0.8em 0 0.3em; line-height: 1.4; }
+.prose-note h1 { font-size: 1.7rem; } .prose-note h2 { font-size: 1.4rem; } .prose-note h3 { font-size: 1.15rem; }
+.prose-note ul { list-style: disc; padding-inline-start: 1.4em; } .prose-note code { background: rgb(9 12 21 / 0.7); border-radius: 5px; padding: 0 0.35em; } .prose-note blockquote { border-inline-start: 3px solid var(--color-amber); padding-inline-start: 0.8em; color: var(--color-mist); }
