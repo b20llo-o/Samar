@@ -1,10 +1,11 @@
 "use client";
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import type { CharacterSpec } from "../character/spec";
 import { Actor, Ball, Box, books, Cat, Chair, Cyl, DeskLamp, Embers, Fire, Glow, Instances, Lamp, Log, Lights, Mug, npc, OpenBook, Pine, Plane, Plant, seeded, Shelf, Stack, Table, toon, toonTex, Tree, useEnv, Walker, wood, type Inst, type V3, Thing } from "./kit";
 import { wingchair } from "../pixel/things";
+import { Kit, puff } from "../realm/kit";
 import { Mountains, Precipitation, Water } from "./outdoors";
 import { Hearth, Meadow, soil } from "./paint";
 import type { PlaceId } from "./types";
@@ -176,15 +177,22 @@ function Arch({ p, r = 0, w = 1.7, h = 2.9, dark = "#4a3b36", door }: { p: V3; r
 }
 function Jasmine({ p, w = 2, h = 2.2, seed = 3 }: { p: V3; w?: number; h?: number; seed?: number }) { const it = useMemo(() => { const r = seeded(seed * 131), L: Inst[] = [], F: Inst[] = []; for (let i = 0; i < 210; i++) { const x = (r() - 0.5) * w, k = r() ** 1.7, y = -k * h * (0.35 + 0.65 * Math.abs(Math.sin(x * 4 + seed))); L.push({ p: [x, y, r() * 0.17], s: [0.07 + r() * 0.05, 0.05 + r() * 0.03, 0.02], c: ["#4f7d4a", "#6b9a58", "#3f6a45"][i % 3], r: [r(), r() * 3, r() * 3] }); if (i % 3 === 0) F.push({ p: [x + 0.03, y + 0.02, 0.15 + r() * 0.06], s: [0.034, 0.034, 0.02], c: "#ffffff", r: [0, 0, r() * 3] }); } return [L, F]; }, [w, h, seed]); return <group position={p}><Instances items={it[0]} /><Instances items={it[1]} glow={0.12} /></group>; }
 function Drops() { const g = useMemo(() => { const q = new THREE.BufferGeometry(); q.setAttribute("position", new THREE.BufferAttribute(new Float32Array(150 * 3), 3)); return q; }, []); useFrame(({ clock }) => { const a = g.attributes.position as THREE.BufferAttribute; for (let i = 0; i < 150; i++) { const k = (clock.elapsedTime * 0.85 + i / 150 * 7.3) % 1, th = i * 2.4, v = 0.32 + (i % 3) * 0.08; a.setXYZ(i, Math.cos(th) * v * k, 0.58 * k * 2 - 1.75 * k * k + 0.55, Math.sin(th) * v * k); } a.needsUpdate = true; }); return <points geometry={g} frustumCulled={false}><pointsMaterial color="#d8f0ff" size={0.028} transparent opacity={0.9} /></points>; }
+/** نارنجة البيت الدمشقي: أغصان وأوراق حقيقية، وثمر في غير الشتاء. */
+function orangeTree(seed: number, fruit: boolean) {
+  const k = new Kit(), r = seeded(seed); for (const [x, y, z] of [[0.42, 1.95, 0.1], [-0.4, 2, 0.16], [0.02, 2.3, -0.2]] as V3[]) k.limb([[0, 1.45, 0], [x * 0.5, y - 0.25, z * 0.5], [x, y, z]], 0.05, 0.02, "#6b4a36", 0, 5, 6);
+  puff(k, [0, 2.1, 0], [0.82, 0.7, 0.8], 420, 0.2, ["#24492f", "#3a6b3e", "#5f9348", "#9ab857"], r); if (fruit) for (let i = 0; i < 15; i++) { const a = r() * 6.28, e = r() * 2 - 1; k.ball([Math.sin(a) * 0.76 * Math.cos(e), 2.1 + Math.sin(e) * 0.62, Math.cos(a) * 0.76 * Math.cos(e)], [0.075, 0.075, 0.075], "#f0953a"); }
+  const m = new THREE.Mesh(k.done().solid!, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); m.castShadow = true; return m;
+}
 function Damascus() {
-  const { people, season, lamps } = useEnv();
+  const { people, season, lamps } = useEnv(), citrus = useMemo(() => [orangeTree(3, season !== "winter"), orangeTree(8, season !== "winter")], [season]);
+  useEffect(() => () => citrus.forEach((m) => { m.geometry.dispose(); m.material.dispose(); }), [citrus]);
   return <group>
     <Box p={[0, -0.05, -1.4]} s={[11, 0.1, 10]} m={mosaic()} />
     <Box p={[0, 2.6, -6.1]} s={[11, 5.4, 0.3]} m={ablaq([4, 2.4])} />{[-1, 1].map((k) => <Box key={k} p={[k * 5.3, 2.6, -1.4]} s={[0.3, 5.4, 10]} m={ablaq([4, 2.4])} />)}{[0, -1, 1].map((k) => <Box key={k} p={k ? [k * 5.25, 5.38, -1.4] : [0, 5.38, -6.05]} s={k ? [0.6, 0.18, 10] : [11, 0.18, 0.6]} c="#8a5a3c" />)}
     <Arch p={[0, 0, -5.94]} w={2.7} h={4.0} dark="#6a4a3a" /><Box p={[0, 0.25, -5.75]} s={[2.4, 0.42, 0.6]} c="#7c2f3e" />{[-0.7, 0, 0.7].map((x) => <Ball key={x} p={[x, 0.6, -5.72]} s={[0.24, 0.22, 0.1]} c={x ? "#d9b06a" : "#2f6d72"} />)}<Lamp p={[0, 2.6, -5.5]} hang={0.8} i={2.6} d={5} shade="#d9b06a" />
     <Arch p={[-3.1, 0, -5.94]} w={1.25} h={2.6} door /><Arch p={[3.1, 0, -5.94]} w={1.25} h={2.6} door />{[-3.1, 3.1].map((x) => <group key={x}><Arch p={[x, 3.05, -5.94]} w={0.95} h={1.7} dark="#ffd998" /><Glow p={[x, 3.8, -5.7]} s={1.7} o={0.35 * lamps} /></group>)}<Arch p={[-5.13, 0, -2.6]} r={1.57} w={1.5} h={2.9} door /><Arch p={[5.13, 0, -2.6]} r={-1.57} w={1.5} h={2.9} door />
     <group position={[0.2, 0, -2.75]}><Cyl p={[0, 0.27, 0]} r={[0, 0.39, 0]} t={1.22} b={1.3} h={0.54} n={8} m={ablaq([3, 0.4])} /><Cyl p={[0, 0.555, 0]} r={[0, 0.39, 0]} t={1.27} h={0.05} n={8} c="#f0e0c0" /><Cyl p={[0, 0.567, 0]} r={[0, 0.39, 0]} t={1.07} h={0.045} n={8} c="#4a9fb0" glow={0.12} /><Cyl p={[0, 0.72, 0]} t={0.07} b={0.12} h={0.35} n={10} c="#f0e0c0" /><Cyl p={[0, 0.92, 0]} t={0.33} b={0.09} h={0.12} n={16} c="#f0e0c0" /><group position={[0, 0.42, 0]}><Drops /></group>{[0, 1, 2, 3, 4].map((i) => <Ball key={i} p={[Math.cos(i * 1.3) * 0.78, 0.6, Math.sin(i * 1.3) * 0.78]} s={[0.05, 0.02, 0.05]} c={i % 2 ? "#e7a5b8" : "#fff"} />)}</group>
-    {([[-3.75, -4.4], [3.85, -4.5]] as [number, number][]).map(([x, z], i) => <group key={i} position={[x, 0, z]}><Cyl p={[0, 0.2, 0]} t={0.42} b={0.34} h={0.4} n={14} c="#b9694a" /><Cyl p={[0, 1.0, 0]} t={0.05} b={0.08} h={1.4} n={7} c="#6b4a36" /><Ball p={[0, 2.05, 0]} s={[0.78, 0.68, 0.78]} c="#4f7d4a" /><Ball p={[0.35, 1.75, 0.25]} s={[0.48, 0.42, 0.45]} c="#5f8f55" />{season !== "winter" && Array.from({ length: 9 }, (_, k) => <Ball key={k} p={[Math.sin(k * 2.1) * 0.66, 1.75 + (k % 4) * 0.17, Math.abs(Math.cos(k * 2.1)) * 0.62]} s={0.065} c="#f0953a" />)}</group>)}
+    {([[-3.75, -4.4], [3.85, -4.5]] as [number, number][]).map(([x, z], i) => <group key={i} position={[x, 0, z]}><Cyl p={[0, 0.2, 0]} t={0.42} b={0.34} h={0.4} n={14} c="#b9694a" /><Cyl p={[0, 1.0, 0]} t={0.05} b={0.08} h={1.4} n={7} c="#6b4a36" /><primitive object={citrus[i]} /></group>)}
     <Jasmine p={[-1.9, 4.9, -5.85]} w={2.4} h={2.5} /><Jasmine p={[2.0, 5.0, -5.85]} w={2.2} h={2.1} seed={6} /><group rotation={[0, 1.57, 0]} position={[-5.1, 5, -0.4]}><Jasmine p={[0, 0, 0]} w={3.4} h={2.4} seed={8} /></group><group rotation={[0, -1.57, 0]} position={[5.1, 5, -0.4]}><Jasmine p={[0, 0, 0]} w={3.4} h={2.2} seed={9} /></group>
     {Array.from({ length: 7 }, (_, i) => <group key={i}><Plant p={[-4.7, 0, 1.2 - i * 0.62]} s={1.15} seed={i + 2} /><Plant p={[4.7, 0, 1.2 - i * 0.62]} s={1.05} seed={i + 12} c="#5f8f55" /></group>)}
     <Desk mug="#2f6d72" z={-0.08} /><Chair p={[0, 0, -0.6]} /><Cat p={[1.7, 0, 0.35]} r={0.5} c="#f2ead9" awake />{([[-2.4, 2.5, -3.6], [2.6, 2.5, -3.6]] as V3[]).map((p, i) => <Lamp key={i} p={p} hang={2.6} i={1.7} d={4.5} shade="#d9b06a" />)}<Lights a={[-5, 4.5, -1.5]} b={[5, 4.5, -1.5]} n={18} sag={0.7} />
