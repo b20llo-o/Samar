@@ -13,7 +13,8 @@ import { PetModel } from "../world/decor";
 import { skyAt } from "../world/sky";
 import type { WorldState } from "../world/types";
 import type { Pet } from "@/lib/store";
-import { collides, FLOORS, furn, WALLS, type Live } from "./catalog";
+import { DRAW, FLOOR_MAT, WALL_MAT } from "./catalog";
+import { collides, furn, type Live } from "./furniture";
 import type { PlacedItem, RoomState } from "./types";
 export type Guest = { id: string; spec: CharacterSpec; pose: Pose; expression: Expression };
 type Props = { room: RoomState; floor: number; all: boolean; world: WorldState; live: Live; edit: boolean; sel: string | null; onSel: (id: string | null) => void; onMove: (id: string, p: Partial<PlacedItem>, done: boolean) => void; onAct: (i: PlacedItem) => void; guests: Guest[]; pet?: Pet; effects: "full" | "soft" | "simple"; canvasRef?: (c: HTMLCanvasElement) => void };
@@ -36,7 +37,7 @@ function View({ size, all, floors, drag }: { size: number; all: boolean; floors:
   return <OrbitControls ref={c} enablePan={false} minDistance={3} maxDistance={size * 4} maxPolarAngle={1.5} minAzimuthAngle={-0.15} maxAzimuthAngle={Math.PI / 2 + 0.15} />;
 }
 function Storey({ room, f, live, edit, sel, onSel, onAct, guests, pet, drag, active }: Props & { f: number; drag: React.RefObject<string | null>; active: boolean }) {
-  const h = room.size / 2, fm = useMemo(() => (FLOORS.find((x) => x.id === room.floorMat) ?? FLOORS[0]).m(), [room.floorMat]), wm = useMemo(() => (WALLS.find((x) => x.id === room.wallMat) ?? WALLS[0]).m(), [room.wallMat]), items = room.items.filter((i) => i.floor === f), seats = items.filter((i) => furn(i.kind)?.seat), desks = items.filter((i) => furn(i.kind)?.cat === "desk");
+  const h = room.size / 2, fm = useMemo(() => (FLOOR_MAT[room.floorMat] ?? FLOOR_MAT.oak)(), [room.floorMat]), wm = useMemo(() => (WALL_MAT[room.wallMat] ?? WALL_MAT.plaster)(), [room.wallMat]), items = room.items.filter((i) => i.floor === f), seats = items.filter((i) => furn(i.kind)?.seat), desks = items.filter((i) => furn(i.kind)?.cat === "desk");
   // أقرب كرسي إلى مكتب هو مكان المستخدم
   const order = [...seats].sort((a, b) => Math.min(9, ...desks.map((d) => Math.hypot(d.x - a.x, d.z - a.z))) - Math.min(9, ...desks.map((d) => Math.hypot(d.x - b.x, d.z - b.z))));
   return <group><mesh rotation={[-Math.PI / 2, 0, 0]} material={fm} receiveShadow><planeGeometry args={[room.size, room.size]} /></mesh><Box p={[0, -0.09, 0]} s={[room.size + 0.24, 0.16, room.size + 0.24]} c="#3c2b26" />
@@ -50,7 +51,7 @@ function Storey({ room, f, live, edit, sel, onSel, onAct, guests, pet, drag, act
 function Piece({ it, live, on, sel, bad, edit, down, act }: { it: PlacedItem; live: Live; on: boolean; sel: boolean; bad: boolean; edit: boolean; down: () => void; act: () => void }) {
   const d = furn(it.kind)!, [hov, setHov] = useState(false), can = edit || !!d.act; useEffect(() => { if (!hov || !can) return; document.body.style.cursor = edit ? "grab" : "pointer"; return () => { document.body.style.cursor = ""; }; }, [hov, can, edit]);
   return <group position={[it.x, d.wall ? d.y! : 0, it.z]} rotation={[0, (it.rot * Math.PI) / 2, 0]} onPointerDown={(e) => { if (!edit) return; e.stopPropagation(); down(); }} onClick={(e) => { if (edit || !d.act) return; if (e.delta > 6) return; e.stopPropagation(); act(); }} onPointerOver={(e) => { if (can) { e.stopPropagation(); setHov(true); } }} onPointerOut={() => setHov(false)}>
-    {d.r({ c: it.color ?? d.c ?? "#8a5a3c", live, id: it.id, on, it })}{(sel || (hov && can && !edit)) && (d.wall ? <mesh position={[0, 0, 0.012]}><planeGeometry args={[d.w + 0.24, 0.05]} /><meshBasicMaterial color={bad ? "#ee6f6f" : "#F5C26B"} /></mesh> : <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}><planeGeometry args={[d.w + 0.12, d.d + 0.12]} /><meshBasicMaterial color={bad ? "#ee6f6f" : "#F5C26B"} transparent opacity={0.45} depthWrite={false} /></mesh>)}</group>;
+    {DRAW[it.kind]({ c: it.color ?? d.c ?? "#8a5a3c", live, id: it.id, on, it })}{(sel || (hov && can && !edit)) && (d.wall ? <mesh position={[0, 0, 0.012]}><planeGeometry args={[d.w + 0.24, 0.05]} /><meshBasicMaterial color={bad ? "#ee6f6f" : "#F5C26B"} /></mesh> : <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}><planeGeometry args={[d.w + 0.12, d.d + 0.12]} /><meshBasicMaterial color={bad ? "#ee6f6f" : "#F5C26B"} transparent opacity={0.45} depthWrite={false} /></mesh>)}</group>;
 }
 function Drag({ room, onMove, drag }: Props & { drag: React.RefObject<string | null> }) {
   const { gl, camera } = useThree();

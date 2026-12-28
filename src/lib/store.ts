@@ -60,7 +60,7 @@ export const uid = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${
 const it = (id: string, kind: string, x: number, z: number, rot = 0, color?: string, wall?: boolean): PlacedItem => ({ id, kind, x, z, rot, color, floor: 0, wall });
 
 export const initial: Data = {
-  settings: { effects: "full", pixelSize: 3, realTime: true, occasions: ["ramadan", "fitr", "adha", "winter", "spring", "newyear"], dailyGoal: 180, companionSilent: false, reminders: false, shieldSites: "", aiContext: false, displayName: "", hideCharacter: false },
+  settings: { effects: "full", pixelSize: 2, realTime: true, occasions: ["ramadan", "fitr", "adha", "winter", "spring", "newyear"], dailyGoal: 180, companionSilent: false, reminders: false, shieldSites: "", aiContext: false, displayName: "", hideCharacter: false },
   sessions: [], tasks: [], events: [], notes: [], decks: [], cards: [], reviews: 0, maps: [], habits: [], grades: [], refs: [], exams: [], snippets: [], goals: [], books: [], mixes: [],
   mix: DEFAULT_MIX, characters: [DEFAULT_CHARACTER], activeCharacter: DEFAULT_CHARACTER.id, companions: [],
   room: { type: "room", floors: 1, size: 6, floorMat: "oak", wallMat: "plaster", windowKind: "wide", doorKind: "wood", items: [it("a", "desk", 0, -2, 0), it("b", "chair", 0, -1.1, 2), it("c", "bookshelf", -2.4, -2.5, 0), it("d", "bed", 2, 0.6, 0), it("e", "rug", 0, 0.6, 0), it("f", "plant", 2.5, -2.4, 0), it("g", "lamp", 0.6, -2.1, 0), it("h", "wallclock", -1.2, -3, 0, undefined, true), it("w", "window", 0.2, -3, 0, undefined, true), it("i", "calendar", 2.2, -3, 0, undefined, true), it("j", "board", -3, 0, 1, undefined, true)] },
@@ -97,7 +97,9 @@ export const useStore = create<Store>()(
     }),
     {
       name: "samar",
-      version: 1,
+      version: 2,
+      // النسخة الثانية: بكسل أدق لمن لم يغيّر الحجم بنفسه
+      migrate: (old, v) => { const d = old as Partial<Data>; if (v < 2 && d?.settings?.pixelSize === 3) return { ...d, settings: { ...d.settings, pixelSize: 2 } }; return d; },
       storage: createJSONStorage(() => idb),
       partialize: (s) => { const { hydrated: _h, ...rest } = s; void _h; return rest; },
       merge: (saved, cur) => {

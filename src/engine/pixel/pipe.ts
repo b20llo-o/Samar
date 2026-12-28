@@ -27,7 +27,7 @@ export class PixelPipe {
   constructor(palette: string[]) {
     this.quad.frustumCulled = false; this.blank.needsUpdate = true; const n = palette.length, cs = palette.map((x) => new THREE.Color(`#${x}`)), labs = cs.map(lab), out = palette.map((x) => { const v = parseInt(x, 16); return new THREE.Vector3((v >> 16) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255); });
     const mk = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: QUAD, fragmentShader: "precision highp float;out vec4 o;\n" + fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false });
-    this.ink = mk(`uniform highp sampler2D c,d,n;uniform vec3 pl[${n}],pc[${n}];uniform vec2 grid,nf,far;uniform float persp,texel,useN,vig;${TONE}
+    this.ink = mk(`uniform highp sampler2D c,d,n;uniform vec3 pl[${n}],pc[${n}];uniform vec2 grid,nf,far;uniform float persp,texel,useN,vig,dith;${TONE}
     vec3 lab(vec3 c){float l=pow(max(dot(c,vec3(.4122215,.5363325,.0514460)),0.),.3333333),m=pow(max(dot(c,vec3(.2119035,.6806995,.1073970)),0.),.3333333),s=pow(max(dot(c,vec3(.0883025,.2817188,.6299787)),0.),.3333333);return vec3(.2104543*l+.7936178*m-.0040720*s,1.9779985*l-2.4285922*m+.4505937*s,.0259040*l+.7827718*m-.8086758*s);}
     ivec2 S;float lin(float q){return persp>.5?nf.x*nf.y/(nf.y-q*(nf.y-nf.x)):nf.x+q*(nf.y-nf.x);}
     float Z(ivec2 p){p=clamp(p,ivec2(0),S-1)*${SS};float m=1.;for(int y=0;y<${SS};y++)for(int x=0;x<${SS};x++)m=min(m,texelFetch(d,p+ivec2(x,y),0).r);return lin(m);}
@@ -39,11 +39,13 @@ export class PixelPipe {
      if(useN<.5){for(int i=0;i<4;i+=2){float a=Z(p+D[i])-z,b=Z(p+D[i+1])-z;if(max(abs(a),abs(b))<th)h=max(h,(a+b)/(texel*z));}h=smoothstep(.55,1.1,h)*.2*step(z,9.);}
      float edge=smoothstep(1.,1.8,e/th)*(persp>.5?smoothstep(far.x,far.y,z):1.);edge*=1.-smoothstep(.74,.82,q.r);if(edge<.5)q*=1.+(useN>.5?.5*step(.18,h):h);q=mix(q,q*q*.35+vec3(.004,.002,.006),edge*(persp>.5?.8:.88));
      vec2 v=gl_FragCoord.xy/vec2(S)-.5;q*=1.-vig*smoothstep(.25,.85,length(v));
-     vec3 L=lab(q);L.x+=B(gl_FragCoord.xy+grid)*.026;float best=9.;vec3 r=pc[0];for(int i=0;i<${n};i++){vec3 g=pl[i]-L;g.yz*=1.35;float f=dot(g,g);if(f<best){best=f;r=pc[i];}}o=vec4(r,1.);}`, { c: { value: null }, d: { value: null }, n: { value: this.blank }, pl: { value: labs }, pc: { value: out }, grid: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, persp: { value: 0 }, texel: { value: 0 }, useN: { value: 0 }, vig: { value: 0 }, far: { value: new THREE.Vector2(26, 9) } });
+     vec3 L=lab(q);L.x+=B(gl_FragCoord.xy+grid)*dith;float best=9.;vec3 r=pc[0];for(int i=0;i<${n};i++){vec3 g=pl[i]-L;g.yz*=1.35;float f=dot(g,g);if(f<best){best=f;r=pc[i];}}o=vec4(r,1.);}`, { c: { value: null }, d: { value: null }, n: { value: this.blank }, pl: { value: labs }, pc: { value: out }, grid: { value: new THREE.Vector2() }, nf: { value: new THREE.Vector2() }, persp: { value: 0 }, texel: { value: 0 }, useN: { value: 0 }, vig: { value: 0 }, dith: { value: 0.026 }, far: { value: new THREE.Vector2(26, 9) } });
     this.blit = mk("uniform sampler2D a;uniform vec2 at;uniform float px;void main(){ivec2 p=ivec2(floor((floor(gl_FragCoord.xy)+at)/px));o=texelFetch(a,clamp(p,ivec2(0),textureSize(a,0)-1),0);}", { a: { value: null }, at: { value: new THREE.Vector2() }, px: { value: 4 } });
   }
   /** أبعد مسافة تُرسم عندها حدود الأشياء. */
   reach(end: number, full: number) { this.ink.uniforms.far.value.set(end, full); }
+  /** حبيبات المزج بين لونين متجاورين؛ أقل = مساحات أنظف. */
+  dither(k: number) { this.ink.uniforms.dith.value = k; }
   vignette(k: number) { this.ink.uniforms.vig.value = k; }
   render(gl: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.OrthographicCamera | THREE.PerspectiveCamera, W: number, H: number, o: Look) {
     const { px, pad = 0 } = o, w = Math.ceil(W / px) + pad, h = Math.ceil(H / px) + pad, key = [w, h, !!o.normals].join(), f = THREE.NearestFilter;

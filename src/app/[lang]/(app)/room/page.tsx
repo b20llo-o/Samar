@@ -3,7 +3,7 @@ import clsx from "clsx";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CATS, collides, FLOORS, furn, FURN, WALLS, type Live } from "@/engine/room/catalog";
+import { CATS, collides, FLOORS, furn, FURN, WALLS, type Live } from "@/engine/room/furniture";
 import { cleanItems, fromAi, PRESETS, roomFromWords, safeRoom } from "@/engine/room/presets";
 import type { Guest } from "@/engine/room/scene";
 import type { PlacedItem, RoomState } from "@/engine/room/types";

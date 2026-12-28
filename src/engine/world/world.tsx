@@ -17,29 +17,31 @@ import { skyAt } from "./sky";
 import type { WorldState } from "./types";
 
 export type CastMember = { spec: CharacterSpec; pose: Pose; expression?: Expression; talking?: boolean };
-type Props = { state: WorldState; me?: CastMember; mates?: CastMember[]; effects?: "full" | "soft" | "simple"; pixel?: number; frozen?: boolean; canvasRef?: (c: HTMLCanvasElement) => void; onReady?: () => void; interactive?: boolean; drift?: number; children?: React.ReactNode };
+type Props = { state: WorldState; me?: CastMember; mates?: CastMember[]; effects?: "full" | "soft" | "simple"; pixel?: number; frozen?: boolean; canvasRef?: (c: HTMLCanvasElement) => void; onSlow?: () => void; onReady?: () => void; interactive?: boolean; drift?: number; children?: React.ReactNode };
 
 /** المشهد الحي. لا يُحمَّل من العالم إلا المكان الحالي. */
-export default function World({ state, me, mates = [], effects = "full", pixel = 3, frozen, canvasRef, onReady, interactive = true, drift = 0, children }: Props) {
+export default function World({ state, me, mates = [], effects = "full", pixel = 3, frozen, canvasRef, onSlow, onReady, interactive = true, drift = 0, children }: Props) {
   const place = placeOf(state.place), Scene = SCENES[state.place];
   const env = useMemo<Env>(() => ({ ...state, sky: skyAt(state.place === "space" ? 0 : state.hour, state.place === "space" ? "clear" : state.weather), low: effects !== "full" }), [state, effects]);
   const s = env.sky, seats = SEATS[state.place], inside = !place.outdoor, space = state.place === "space", fog = state.weather === "fog" && !space;
   const fogC = useMemo(() => s.low.clone().lerp(s.mid, 0.5), [s]);
-  return <Canvas shadows={effects === "full" ? "percentage" : false} dpr={[1, 2]} frameloop="demand" gl={{ antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance", toneMapping: THREE.NoToneMapping }} camera={{ fov: 38, near: 0.1, far: 220, position: place.cams[state.cam]?.p ?? place.cams[0].p }} onCreated={({ gl }) => { canvasRef?.(gl.domElement); onReady?.(); }}>
+  return <Canvas shadows={effects === "full" ? "percentage" : false} dpr={[1, 1.5]} frameloop="demand" gl={{ antialias: false, preserveDrawingBuffer: true, powerPreference: "high-performance", toneMapping: THREE.NoToneMapping }} camera={{ fov: 38, near: 0.1, far: 220, position: place.cams[state.cam]?.p ?? place.cams[0].p }} onCreated={({ gl }) => { canvasRef?.(gl.domElement); }}>
     <EnvCtx.Provider value={env}><Suspense fallback={null}>
       <fog attach="fog" args={[fogC, fog ? 2 : 24, fog ? 17 : space ? 400 : 85]} />
       <Sky /><hemisphereLight args={[s.amb, inside ? "#8a6a5c" : "#53607a", s.ambI * (inside ? 1.12 : 1.25)]} />
       <directionalLight position={[s.sunDir.x * 14, Math.max(4, s.sunDir.y * 14), inside ? -9 : -5]} color={s.sun} intensity={s.sunI} castShadow={effects === "full"} shadow-mapSize={[1024, 1024]} shadow-camera-left={-7} shadow-camera-right={7} shadow-camera-top={7} shadow-camera-bottom={-5} shadow-bias={-0.0015} />
       <directionalLight position={[-2, 3.5, 6]} color={s.night > 0.5 ? "#b8b4e8" : "#fff0dc"} intensity={inside ? 0.75 + (1 - s.night) * 0.5 : 0.5 + (1 - s.night) * 1.0} />
-      <Lightning /><Pulse sky={space ? "calm" : state.weather === "storm" ? "storm" : state.weather === "rain" ? "rain" : "calm"} /><Scene key={state.place} />
+      <First done={onReady} /><Lightning /><Pulse sky={space ? "calm" : state.weather === "storm" ? "storm" : state.weather === "rain" ? "rain" : "calm"} /><Scene key={state.place} />
       {me && <Actor mine spec={me.spec} p={seats.me.p} r={seats.me.r} pose={me.pose} expression={me.expression} quality={effects === "simple" ? "low" : "high"} />}
       {mates.slice(0, seats.mates.length).map((m, i) => <Actor key={m.spec.id + i} spec={m.spec} p={seats.mates[i].p} r={seats.mates[i].r} pose={m.pose} expression={m.expression} talking={m.talking} quality={effects === "full" ? "high" : "low"} />)}
       {children}
     </Suspense></EnvCtx.Provider>
     <Rig cams={place.cams} cam={state.cam} interactive={interactive} drift={drift} />
-    <Pixels size={pixel} beat={!frozen} />
+    <Pixels size={pixel} beat={!frozen} onSlow={onSlow} />
   </Canvas>;
 }
+/** يعلن أول لقطة كاملة، فتنسحب اللوحة التي غطت التحميل. */
+function First({ done }: { done?: () => void }) { const n = useRef(0); useFrame(() => { if (++n.current === 3) done?.(); }); return null; }
 /** كاميرا سينمائية: انتقال ناعم بين الزوايا، وتقريب بالعجلة، وميل مع المؤشر. وهي أذن المستمع أيضًا. */
 function Rig({ cams, cam, interactive, drift }: { cams: { p: number[]; t: number[] }[]; cam: number; interactive: boolean; drift: number }) {
   const { camera, gl, invalidate } = useThree(), look = useRef(new THREE.Vector3(...(cams[cam] ?? cams[0]).t)), yaw = useRef(0), pitch = useRef(0), zoom = useRef(1), v = useMemo(() => [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], []);

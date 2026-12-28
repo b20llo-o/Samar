@@ -6,7 +6,7 @@ import type { CharacterSpec } from "../character/spec";
 import { Actor, Ball, Box, books, Cat, Chair, Cyl, DeskLamp, Embers, Fire, Glow, Instances, Lamp, Log, Lights, Mug, npc, OpenBook, Pine, Plane, Plant, seeded, Shelf, Stack, Table, toon, toonTex, Tree, useEnv, Walker, wood, type Inst, type V3, Thing } from "./kit";
 import { wingchair } from "../pixel/things";
 import { Kit, puff } from "../realm/kit";
-import { Mountains, Precipitation, Water } from "./outdoors";
+import { Mountains, Precipitation, Water, Valley } from "./outdoors";
 import { Hearth, Meadow, soil } from "./paint";
 import type { PlaceId } from "./types";
 
@@ -51,15 +51,16 @@ function Curtains({ x = 0, w = 3.4, y = 2.85, h = 2.1, c = "#8B80D6" }: { x?: nu
 }
 const plaster = (c: string) => toonTex(`plaster${c}`, 256, 256, (g, r) => { g.fillStyle = c; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 260; i++) { g.globalAlpha = 0.018; g.fillStyle = r() > 0.5 ? "#fff" : "#000"; g.beginPath(); g.arc(r() * 256, r() * 256, 4 + r() * 22, 0, 7); g.fill(); } g.globalAlpha = 1; });
 const Ground = ({ c = "#33503f", snow }: { c?: string; snow?: boolean }) => <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow material={soil(snow ? "#d9e4f2" : c, 26)}><circleGeometry args={[60, 40]} /></mesh>;
+/** ضفة المخيم: عشب ينتهي عند الماء بحافة متعرجة. */
+const Shore = ({ c, snow }: { c: string; snow?: boolean }) => { const g = useMemo(() => { const s = new THREE.Shape(); s.moveTo(-40, -40); s.lineTo(40, -40); for (let i = 40; i >= -40; i--) s.lineTo(i, 7.5 + Math.sin(i * 0.9) * 0.22 + Math.sin(i * 2.3 + 1) * 0.12 + Math.abs(i) * 0.03); return new THREE.ShapeGeometry(s); }, []); const m = useMemo(() => { const q = soil(snow ? "#d9e4f2" : c, 26).clone(); q.map = q.map!.clone(); q.map.repeat.set(0.22, 0.22); return q; }, [c, snow]); return <mesh geometry={g} material={m} rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.12, 0]} receiveShadow />; };
 const Forest = ({ n = 26, seed = 4, snow, near = -7, far = -22, wide = 40, clear = 0 }: { n?: number; seed?: number; snow?: boolean; near?: number; far?: number; wide?: number; clear?: number }) => { const t = useMemo(() => { const r = seeded(seed); return Array.from({ length: n }, () => ({ x: (r() - 0.5) * wide, z: near + (far - near) * r(), s: 1.1 + r() * 1.7 })).filter((q) => Math.abs(q.x) > clear); }, [n, seed, near, far, wide, clear]); return <group>{t.map((q, i) => <Pine key={i} p={[q.x, -0.1, q.z]} s={q.s} snow={snow} />)}</group>; };
 
 function Camp() {
   const { season, weather, fire, people, sky, low } = useEnv(), snow = season === "winter" || weather === "snow", lit = fire && weather !== "storm";
   return <group>
     <Hearth p={[0, 0.5, 0]} on={lit} /><Meadow n={5200} r0={1.25} r1={9.5} season={snow ? "winter" : season} sky={sky} low={low} skip={(x, z) => z < -7.4 || (Math.hypot(x - 3.4, z + 3.1) < 1.5) || [[-1, -0.58], [1, -0.62], [-1.85, 0.65], [1.9, 0.55], [-0.42, -0.95]].some(([a, b]) => Math.hypot(x - a, z - b) < 0.42)} />
-    <Ground c={season === "autumn" ? "#5b5a3a" : "#30503f"} snow={snow} /><Mountains snow={snow} />
-    <Water p={[0, -0.09, -17]} s={[70, 18]} c="#2f5a86" wave={0.02} />
-    <Forest n={38} near={-5} far={-9} wide={36} clear={5.2} snow={snow} /><Forest n={60} seed={8} near={-26} far={-33} wide={80} snow={snow} />{[[-5.6, -2.6, 2], [5.9, -3.2, 2.3], [-7.4, 0.6, 2.4], [7.4, -0.2, 2]].map(([x, z, s], i) => <Pine key={i} p={[x, -0.1, z]} s={s} snow={snow} />)}
+    <Shore c={season === "autumn" ? "#6b5a34" : "#3a6a45"} snow={snow} /><Mountains snow={snow} z={-52} w={220} /><Valley p={[0.4, 3.6, -30]} h={17} snow={snow} />
+    <Forest n={30} near={-3.6} far={-6.8} wide={40} clear={8} snow={snow} />{[[-5.6, -2.6, 2], [5.9, -3.2, 2.3], [-7.4, 0.6, 2.4], [7.4, -0.2, 2]].map(([x, z, s], i) => <Pine key={i} p={[x, -0.1, z]} s={s} snow={snow} />)}
     <Fire p={[0, 0, 0]} s={1.15} on={fire && weather !== "storm"} /><Embers p={[0, 0.5, 0]} on={fire} n={46} />
     {Array.from({ length: 11 }, (_, i) => <Ball key={i} p={[Math.cos(i * 0.571) * 0.52, 0.02, Math.sin(i * 0.571) * 0.52]} s={[0.12, 0.09, 0.1]} c={i % 2 ? "#7d8291" : "#666b7c"} />)}
     {([[-1.0, -0.58, 0.8], [1.0, -0.62, -0.75], [-1.85, 0.65, 1.55], [1.9, 0.55, -1.55]] as V3[]).map(([x, z, r], i) => <Log key={i} p={[x, 0.17, z]} r={[0, r, Math.PI / 2]} />)}

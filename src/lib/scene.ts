@@ -9,7 +9,7 @@ import { useStore } from "./store";
 import { useTimer } from "./timer";
 
 /** ما تطلبه الصفحة من المشهد الخلفي، دون أن تغيّر عالم المستخدم المحفوظ. */
-export const useStage = create<{ over: Partial<WorldState> | null; act: { pose?: Pose; ex?: Expression; matePose?: Pose; mateEx?: Expression; talk?: boolean } | null; canvas: HTMLCanvasElement | null; hud: boolean }>(() => ({ over: null, act: null, canvas: null, hud: true }));
+export const useStage = create<{ over: Partial<WorldState> | null; act: { pose?: Pose; ex?: Expression; matePose?: Pose; mateEx?: Expression; talk?: boolean } | null; canvas: HTMLCanvasElement | null; hud: boolean; ready: boolean }>(() => ({ over: null, act: null, canvas: null, hud: true, ready: false }));
 export const hourNow = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
 /** يربط ساعة العالم بساعة المستخدم حين يفعّل ذلك. */
 export function useWorld(): WorldState {

@@ -1,4 +1,5 @@
 "use client";
+import { npc } from "../character/crowd";
 import { useFrame } from "@react-three/fiber";
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
@@ -67,6 +68,7 @@ export function Instances({ items, geo = BOX, glow = 0, book = false }: { items:
   useLayoutEffect(() => { const o = new THREE.Object3D(), c = new THREE.Color(), m = ref.current!; items.forEach((x, i) => { o.position.set(...x.p); o.scale.set(...x.s); o.rotation.set(...(x.r ?? [0, 0, 0])); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(x.c)); }); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.computeBoundingSphere(); }, [items]);
   return <instancedMesh key={items.length} ref={ref} args={[book ? bookUnit() : geo, mat, items.length]} castShadow receiveShadow />;
 }
+export { npc };
 export const seeded = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const BOOKS = ["#a8302e", "#2c4c9a", "#3f7a3c", "#d9963c", "#7c4694", "#cf5a34", "#22808a", "#f2dfae", "#8a2f52", "#51305e"];
 export function books(w: number, x0: number, y: number, z: number, r: () => number, h = 0.24, d = 0.16, fill = 0.92): Inst[] {
@@ -84,7 +86,7 @@ export function Fire({ p, s = 1, on = true }: { p: V3; s?: number; on?: boolean 
   useEffect(() => () => mat.dispose(), [mat]); useTouch(at, "fire", 0.6 * s, on);
   // النار تأكل حطبها مع الوقت، وتميل مع الريح، وتشتعل حين تُضاف حطبة
   useFrame(({ clock, camera }, dt) => { const t = clock.elapsedTime + seed, u = mat.uniforms, h = life.heat; k.current += ((on ? 1 : 0) - k.current) * Math.min(1, dt * 1.6); u.t.value = t; u.k.value = h * k.current; u.lean.value = life.lean; u.spark.value = life.spark; if (light.current) light.current.intensity = k.current * s * (0.55 + h * 0.6 + life.spark * 0.25) * (5.2 + Math.sin(t * 9) * 0.5 + Math.sin(t * 23.7) * 0.4 + Math.sin(t * 3.1) * 0.5); if (g.current) { g.current.visible = k.current > 0.03; g.current.getWorldPosition(w); g.current.rotation.y = Math.atan2(camera.position.x - w.x, camera.position.z - w.z); } });
-  return <group ref={at} position={p}><group ref={g} renderOrder={5}><mesh material={mat} geometry={PLANE} position={[0, 0.5 * s, 0.12 * s]} scale={[1.0 * s, 1.0 * s, 1]} /><Glow p={[0, 0.42 * s, -0.05]} s={2.6 * s} c="#ff8a3c" o={on ? 0.42 : 0} /></group><pointLight ref={light} position={[0, 0.65 * s, 0.25]} color="#ff9a4a" distance={11} decay={1.7} />
+  return <group ref={at} position={p}><group ref={g} renderOrder={5}><mesh material={mat} geometry={PLANE} position={[0, 0.5 * s, 0.12 * s]} scale={[1.0 * s, 1.0 * s, 1]} /><Glow p={[0, 0.42 * s, -0.05]} s={1.7 * s} c="#ff8a3c" o={on ? 0.2 : 0} /></group><pointLight ref={light} position={[0, 0.65 * s, 0.25]} color="#ffa763" distance={10} decay={1.7} />
     {[0, 1, 2, 3].map((i) => <Cyl key={i} p={[Math.cos(i * 1.57) * 0.1 * s, 0.06 * s, Math.sin(i * 1.57) * 0.1 * s]} r={[1.35, 0, i * 1.57 + 0.8]} t={0.045 * s} h={0.5 * s} n={7} c={on ? "#5e3420" : "#3b2a24"} />)}</group>;
 }
 export function Embers({ p, n = 40, spread = 0.4, h = 3, on = true, c = "#ffb35a", size = 0.03 }: { p: V3; n?: number; spread?: number; h?: number; on?: boolean; c?: string; size?: number }) {
@@ -97,7 +99,7 @@ export const dot = () => tex("dot", 64, 64, (g) => { const r = g.createRadialGra
 export function Glow({ p, s = 1, c = "#ffd9a0", o = 0.5 }: { p: V3; s?: number; c?: string; o?: number }) { return <sprite position={p} scale={[s, s, 1]}><spriteMaterial map={dot()} color={c} opacity={o} transparent depthWrite={false} blending={THREE.AdditiveBlending} /></sprite>; }
 export function Lamp({ p, c = "#ffce85", i = 2.4, d = 5, shade = "#f3dcb0", hang = 0 }: { p: V3; c?: string; i?: number; d?: number; shade?: string; hang?: number }) {
   const { lamps } = useEnv();
-  return <group position={p}>{hang > 0 && <Cyl p={[0, hang / 2 + 0.08, 0]} t={0.006} h={hang} n={5} c="#2a2230" />}<Cyl t={0.08} b={0.15} h={0.16} c={shade} glow={0.25 + lamps * 0.9} /><pointLight position={[0, -0.12, 0]} color={c} intensity={i * lamps} distance={d} decay={1.6} /><Glow p={[0, -0.05, 0]} s={0.95} c={c} o={0.45 * lamps} /></group>;
+  return <group position={p}>{hang > 0 && <Cyl p={[0, hang / 2 + 0.08, 0]} t={0.006} h={hang} n={5} c="#2a2230" />}<Cyl t={0.08} b={0.15} h={0.16} c={shade} glow={0.25 + lamps * 0.9} /><pointLight position={[0, -0.12, 0]} color={c} intensity={i * lamps} distance={d} decay={1.6} /><Glow p={[0, -0.05, 0]} s={0.62} c={c} o={0.24 * lamps} /></group>;
 }
 export function DeskLamp({ p, r }: { p: V3; r?: V3 }) { const { lamps } = useEnv(); return <group position={p} rotation={r}><Cyl p={[0, 0.012, 0]} t={0.07} h={0.024} c="#c98b3c" /><Cyl p={[0.0, 0.17, 0]} r={[0, 0, 0.12]} t={0.009} h={0.32} n={7} c="#c98b3c" /><Cyl p={[0.055, 0.34, 0]} r={[0, 0, 0.75]} t={0.035} b={0.085} h={0.1} c="#4d6a5a" glow={lamps * 0.25} /><pointLight position={[0.14, 0.27, 0.05]} color="#ffcf8a" intensity={1.5 * lamps} distance={3.2} decay={1.5} /><Glow p={[0.09, 0.29, 0]} s={0.6} o={0.42 * lamps} /></group>; }
 export function Lights({ a, b, n = 12, sag = 0.3 }: { a: V3; b: V3; n?: number; sag?: number }) {
@@ -127,8 +129,6 @@ export function Actor({ spec, p, r = 0, pose, expression = "neutral", quality = 
     a.lookTarget = look || hi ? camera.position : wow ? THUNDER : null; if (a instanceof AnimeActor) a.talking = talking; a.update(Math.min(dt, 0.1), still ? 1 : clock.elapsedTime + off); });
   return <group ref={host} position={p} rotation={[0, r, 0]} scale={s} />;
 }
-const crowd = new Map<number, CharacterSpec>();
-export const npc = (i: number) => { if (!crowd.has(i)) { const s = randomCharacter(`npc${i}`, seeded(i * 7919 + 13)); s.style = "modern"; s.hair.extra = 0; s.accessories = s.accessories.filter((x) => !["wings", "halo", "horns", "cat-ears"].includes(x)); if (["witch", "crown", "straw"].includes(s.head.id)) s.head.id = "none"; if (["mage", "elf"].includes(s.top.id)) s.top.id = "sweater"; if (["cloak", "robe"].includes(s.outer.id)) s.outer.id = "cardigan"; crowd.set(i, s); } return crowd.get(i)!; };
 /** زائر يسير ذهابًا وإيابًا. */
 export function Walker({ i, a, b, speed = 0.6 }: { i: number; a: V3; b: V3; speed?: number }) {
   const g = useRef<THREE.Group>(null), A = useMemo(() => new THREE.Vector3(...a), [a]), B = useMemo(() => new THREE.Vector3(...b), [b]);

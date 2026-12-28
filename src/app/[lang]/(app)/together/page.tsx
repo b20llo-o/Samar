@@ -7,7 +7,7 @@ import { Board, CloudNote, Create, getItem, ItemMenu, text, Thread, useMine, use
 import { Icon } from "@/components/icons";
 import { Bar, Btn, Empty, Field, Modal, Page, Panel, QuickAdd, Seg, toast } from "@/components/ui";
 import { safeSpec } from "@/engine/character/safe";
-import { npc } from "@/engine/world/kit";
+import { npc } from "@/engine/character/crowd";
 import type { Sitter } from "@/engine/world/hall";
 import { inviteCode, joinCode, joinItem, joinRoom, leaveItem, listShared, share, useCanPost, Voice, type Peer, type Room, type Shared } from "@/lib/cloud";
 import { FACULTIES } from "@/lib/faculties";

@@ -32,7 +32,7 @@ M=modelMatrix*instanceMatrix;
 vec3 o=(M*vec4(0.,0.,0.,1.)).xyz;float sx=length(M[0].xyz),sy=length(M[1].xyz);vec3 c=vec3(cameraPosition.x-o.x,0.,cameraPosition.z-o.z);vec3 rt=normalize(vec3(c.z,0.,-c.x));
 vec3 w=o+rt*transformed.x*sx+vec3(0.,transformed.y*sy,0.);float bend=uS*pow(max(transformed.y,0.),1.6)*sy;w+=rt*bend*(sin(uT*1.1+o.x*.7+o.z*.4)+.4*sin(uT*2.7+o.x*2.1));vP=w;
 vec4 mvPosition=viewMatrix*vec4(w,1.);gl_Position=projectionMatrix*mvPosition;`);
-    q.fragmentShader = q.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uW;uniform vec3 uA;varying vec3 vP;").replace("#include <opaque_fragment>", "{vec3 b=diffuseColor.rgb/max(diffuse,vec3(.02));float e=distance(vP,uA);outgoingLight+=b*vec3(1.,.47,.16)*uW*1.5/(1.+e*e*.32);}\n#include <opaque_fragment>");
+    q.fragmentShader = q.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uW;uniform vec3 uA;varying vec3 vP;").replace("#include <opaque_fragment>", "{vec3 b=diffuseColor.rgb/max(diffuse,vec3(.02));float e=distance(vP,uA);outgoingLight+=b*vec3(1.,.47,.16)*uW*.75/(1.+e*e*.4);}\n#include <opaque_fragment>");
   };
   return m;
 }

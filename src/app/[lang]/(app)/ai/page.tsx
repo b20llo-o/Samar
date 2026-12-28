@@ -5,7 +5,7 @@ import { Icon } from "@/components/icons";
 import { Portrait } from "@/components/portrait";
 import { Btn, LinkBtn, Page, Panel, Seg, toast, Toggle } from "@/components/ui";
 import { DEFAULT_CHARACTER, randomCharacter, type CharacterSpec } from "@/engine/character/spec";
-import { FLOORS, FURN, WALLS } from "@/engine/room/catalog";
+import { FLOORS, FURN, WALLS } from "@/engine/room/furniture";
 import { fromAi as roomFromAi, roomFromWords } from "@/engine/room/presets";
 import type { RoomState } from "@/engine/room/types";
 import { SOUNDS, type Mix } from "@/engine/sound/catalog";

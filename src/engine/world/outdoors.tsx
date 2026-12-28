@@ -1,6 +1,6 @@
 "use client";
-import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { dot, seeded, tex, useEnv, type V3 } from "./kit";
 import { life } from "../pixel/life";
@@ -42,4 +42,17 @@ export function Water({ p, s, c = "#3d6f9c", wave = 0.05 }: { p: V3; s: [number,
   m.uniforms.k.value = sky.low; m.uniforms.sun.value = sky.sun.clone().multiplyScalar(Math.min(1, sky.sunI / 1.6)); m.uniforms.sx.value = sky.sunDir.x / Math.abs(sky.sunDir.z);
   useFrame(({ clock }) => { m.uniforms.t.value = clock.elapsedTime; });
   return <mesh position={p} rotation={[-Math.PI / 2, 0, 0]} material={m}><planeGeometry args={[s[0], s[1], low ? 20 : 70, low ? 20 : 70]} /></mesh>;
+}
+
+/** وادي المملكة خلف المخيم: لوحة رسمها محرك المملكة نهارًا وليلًا، تتبدل مع الساعة والطقس، ويتموج ماؤها. */
+export function Valley({ p, h, snow = false }: { p: V3; h: number; snow?: boolean }) {
+  const { sky, weather, hour } = useEnv(), dull = { clear: 0, cloudy: 0.12, rain: 0.3, storm: 0.42, snow: 0.34, fog: 0.72 }[weather], loaded = useThree((s) => s.invalidate);
+  const m = useMemo(() => { const load = (n: string) => { const t = new THREE.TextureLoader().load(`/art/v1/valley-${n}.webp`, () => { m.uniforms.on.value = 1; loaded(); }); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.MirroredRepeatWrapping; t.anisotropy = 4; return t; }; const m: THREE.ShaderMaterial = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { a: { value: load("day") }, b: { value: load("night") }, n: { value: 0 }, t: { value: 0 }, d: { value: 0 }, w: { value: 0 }, on: { value: 0 }, low: { value: new THREE.Color() }, tone: { value: new THREE.Color() } }, vertexShader: "varying vec2 u;void main(){u=vec2(uv.x*3.-1.,uv.y);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `varying vec2 u;uniform sampler2D a,b;uniform float n,t,d,w,on;uniform vec3 low,tone;
+  void main(){vec2 q=u;float s=smoothstep(.216,.16,q.y);q.x+=s*(sin(q.y*260.-t*1.7)*.0012+sin(q.y*90.+t*1.1+q.x*30.)*.0016);vec4 x=texture2D(a,q),y=texture2D(b,q);float al=mix(x.a,y.a,step(.5,n))*on;if(al<.5)discard;vec3 c=mix(x.rgb*tone,y.rgb,n);float l=dot(y.rgb,vec3(.4,.4,.2));c*=1.+n*.12*sin(t*1.6+floor(q.x*160.)*2.1+floor(q.y*60.)*1.3)*smoothstep(.25,.6,l);float g=dot(c,vec3(.3,.5,.2));c=mix(c,vec3(g)*vec3(1.02,1.1,1.28)+.03,w*.6);c=mix(c,low,d*(.65+.35*smoothstep(.2,.9,q.y)));gl_FragColor=vec4(c,1.);
+#include <colorspace_fragment>
+}` }); return m; }, [loaded]);
+  useEffect(() => () => { m.uniforms.a.value.dispose(); m.uniforms.b.value.dispose(); m.dispose(); }, [m]);
+  const g = m.uniforms, gold = Math.max(0, 1 - Math.abs(hour - 18.2) / 2.4) + Math.max(0, 1 - Math.abs(hour - 6.2) / 1.8); g.n.value = sky.night; g.d.value = dull; g.w.value = snow ? 1 : 0; g.low.value.copy(sky.low).lerp(sky.mid, 0.35); g.tone.value.setRGB(1, 1, 1).lerp(sky.low.clone().multiplyScalar(1.25), Math.min(0.75, gold * 0.75));
+  useFrame(({ clock }) => { g.t.value = clock.elapsedTime; });
+  return <mesh position={p} scale={[h * 3.2 * 3, h, 1]} material={m} renderOrder={-4}><planeGeometry /></mesh>;
 }

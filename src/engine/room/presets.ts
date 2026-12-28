@@ -1,7 +1,7 @@
 import { l, type L } from "@/lib/i18n";
 import type { Locale } from "@/lib/locales";
 import type { TaskOut } from "@/lib/ai-tasks";
-import { FLOORS, FURN, WALLS, collides, furn } from "./catalog";
+import { FLOORS, FURN, WALLS, collides, furn } from "./furniture";
 import { safeArt } from "@/lib/creations";
 import type { PlacedItem, RoomState } from "./types";
 const artOf = (x: { art?: unknown; fps?: unknown }) => { const a = safeArt({ frames: x.art, fps: x.fps }); return a ? { art: a.frames, fps: a.fps } : {}; };

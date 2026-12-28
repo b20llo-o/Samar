@@ -1,8 +1,8 @@
 import type { CharacterSpec } from "./spec";
 import { mix } from "./geo";
 
-export const EXPRESSIONS = ["neutral", "happy", "laugh", "sad", "angry", "surprised", "sleepy", "focus", "wink", "shy", "proud", "worried", "sing", "tears"] as const;
-export type Expression = (typeof EXPRESSIONS)[number];
+import { EXPRESSIONS, type Expression } from "./expressions";
+export { EXPRESSIONS, type Expression };
 type Ex = { open: number; closed?: "up" | "down"; wink?: boolean; brow: number; tilt: number; mouth: "smile" | "open" | "o" | "flat" | "frown" | "wave" | "grin" | "sing"; blush: number; tear?: boolean; lookY?: number };
 const EX: Record<Expression, Ex> = {
   neutral: { open: 1, brow: 0, tilt: 0, mouth: "smile", blush: 0.35 }, happy: { open: 0.92, brow: 0.35, tilt: 0, mouth: "open", blush: 0.7 }, laugh: { open: 0, closed: "up", brow: 0.6, tilt: 0, mouth: "open", blush: 0.9 },

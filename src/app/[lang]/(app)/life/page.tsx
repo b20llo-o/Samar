@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CloudNote } from "@/components/community";
 import { Icon } from "@/components/icons";
 import { Bar, Btn, download, Empty, Field, LinkBtn, Page, Panel, QuickAdd, Seg, Swatches, toast } from "@/components/ui";
-import { PLANTS, SLOTS } from "@/engine/world/garden";
+import { PLANTS, SLOTS } from "@/engine/world/plants";
 import { PLACES } from "@/engine/world/places";
 import { blockUser, listMail, readMail, sendMail, supa, useAuth, type Mail } from "@/lib/cloud";
 import { fmt, fmtDate, l, useLocale, useT, type L } from "@/lib/i18n";

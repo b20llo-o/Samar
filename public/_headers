@@ -1,0 +1,9 @@
+# الملفات المرقّمة لا تتغير أبدًا، فتُحفظ في المتصفح ولا تُطلب ثانية
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+/art/v1/*
+  Cache-Control: public, max-age=31536000, immutable
+/models/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=31536000
+/vendor/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=31536000

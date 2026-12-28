@@ -13,6 +13,8 @@ export type Lamp = { p: THREE.Vector3; c: string; r: number; k: number };
 export class Kit {
   /** مصادر الضوء الدافئ: تُسجَّل مع كل نافذة وفانوس، ثم تُرسم في خريطة ضوء واحدة. */
   lamps: Lamp[] = [];
+  /** نسخة خفيفة للبعيد: ورق أقل وأكبر، بالهيئة نفسها. */
+  lite = false;
   lamp(p: V3, r = 6, k = 0.8, c = "#ff9a48") { this.lamps.push({ p: this.where(p), r, k, c }); return this; }
   private solid: THREE.BufferGeometry[] = []; private lit: THREE.BufferGeometry[] = []; private m = new THREE.Matrix4();
   at(x = 0, y = 0, z = 0, r = 0, s = 1) { this.m.compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, r, 0)), new THREE.Vector3(s, s, s)); return this; }
@@ -54,6 +56,6 @@ export class Kit {
 
 /** كتلة ورق: نواة داكنة حولها أوراق معينية تتجه إلى الخارج، وضوؤها من شكل الكتلة. */
 export function puff(k: Kit, c: V3, s: V3, n: number, size: number, tone: string[], r: () => number, droop = 0.2) {
-  k.ball(c, [s[0] * 0.5, s[1] * 0.5, s[2] * 0.5], tone[0]); const up = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), inv = new THREE.Quaternion(), w = new THREE.Vector3();
+  if (k.lite) { n = Math.max(14, Math.round(n * 0.13)); size *= 2.25; } k.ball(c, k.lite ? [s[0] * 0.66, s[1] * 0.66, s[2] * 0.66] : [s[0] * 0.5, s[1] * 0.5, s[2] * 0.5], tone[0]); const up = new THREE.Vector3(0, 1, 0), o = new THREE.Vector3(), d = new THREE.Vector3(), q = new THREE.Quaternion(), e = new THREE.Euler(), inv = new THREE.Quaternion(), w = new THREE.Vector3();
   for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n, a = i * 2.39996 + r() * 0.6, h = Math.sqrt(1 - y * y), R = 0.5 + Math.sqrt(r()) * 0.58; o.set(h * cos(a), y, h * sin(a)); d.copy(o); d.y -= droop + r() * droop; d.x += (r() - 0.5) * 0.9; d.normalize(); q.setFromUnitVectors(up, d).multiply(new THREE.Quaternion().setFromAxisAngle(up, r() * 6.28)); e.setFromQuaternion(q); const z = size * (0.7 + r() * 0.6), t = o.y * 0.55 + 0.45 + (R - 0.92) * 1.4 + (r() - 0.5) * 0.35, g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0, 0.3, 0.45, 0.08, 0, 1, 0, 0, 0, 0, 0, 1, 0, -0.3, 0.45, 0.08], 3)); inv.copy(q).invert(); w.copy(o).applyQuaternion(inv); g.setAttribute("normal", new THREE.Float32BufferAttribute(Array.from({ length: 6 }, () => [w.x, w.y, w.z]).flat(), 3)); k.add(g, tone[t < 0.36 ? 0 : t < 0.66 ? 1 : t < 0.9 ? 2 : Math.min(3, tone.length - 1)], NONE, [c[0] + o.x * s[0] * R, c[1] + o.y * s[1] * R, c[2] + o.z * s[2] * R], [e.x, e.y, e.z], [z, z, z]); }
 }

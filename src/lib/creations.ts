@@ -1,5 +1,5 @@
 import { PRESETS, SOUNDS, type Mix } from "@/engine/sound/catalog";
-import { EXPRESSIONS, type Expression } from "@/engine/character/face";
+import { EXPRESSIONS, type Expression } from "@/engine/character/expressions";
 import { POSES, type Pose } from "@/engine/character/poses";
 import { PLACES, SEASONS, WEATHERS } from "@/engine/world/places";
 import type { WorldState } from "@/engine/world/types";

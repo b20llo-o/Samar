@@ -6,6 +6,7 @@
 @theme {
   --color-midnight: #0d111c;
   --color-night: #1b2235;
+  --color-dusk: #120f2a;
   --color-lavender: #8b80d6;
   --color-amber: #f5c26b;
   --color-moon: #f7f7ff;
@@ -18,7 +19,7 @@
   --ease-samar: cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 @layer base {
-  html { background: var(--color-midnight); color: var(--color-moon); color-scheme: dark; scrollbar-color: #39415c transparent; }
+  html { background: var(--color-dusk); color: var(--color-moon); color-scheme: dark; scrollbar-color: #39415c transparent; }
   body { font-family: var(--font-sans); font-size: 15px; line-height: 1.75; font-weight: 350; min-height: 100dvh; overflow-x: hidden; }
   h1, h2 { font-family: var(--font-display); font-weight: 400; line-height: 1.35; text-wrap: balance; }
   h3 { font-weight: 550; }
@@ -30,15 +31,17 @@
   input[type="checkbox"], input[type="radio"] { accent-color: var(--color-lavender); width: 17px; height: 17px; }
 }
 @layer components {
-  .glass { background: color-mix(in srgb, color-mix(in srgb, var(--color-night) 45%, var(--color-midnight)) 72%, transparent); backdrop-filter: blur(18px) saturate(1.25); border: 1px solid var(--color-line); }
-  .panel { background: color-mix(in srgb, color-mix(in srgb, var(--color-night) 65%, var(--color-midnight)) 78%, transparent); border: 1px solid var(--color-line); border-radius: 16px; }
-  .field { background: rgb(9 12 21 / 0.6); border: 1px solid rgb(170 176 198 / 0.24); border-radius: 10px; padding: 0.5rem 0.75rem; width: 100%; color: var(--color-moon); }
+  /* أسطح صلبة بلا ضبابية: أوضح للقراءة، ولا تعيد حساب الخلفية مع كل إطار */
+  .glass { background: color-mix(in srgb, color-mix(in srgb, var(--color-lavender) 9%, var(--color-dusk)) 94%, transparent); border: 1px solid color-mix(in srgb, var(--color-lavender) 26%, transparent); }
+  .panel { background: color-mix(in srgb, var(--color-lavender) 10%, var(--color-dusk)); border: 1px solid color-mix(in srgb, var(--color-lavender) 18%, transparent); border-radius: 16px; }
+  .rail { background: color-mix(in srgb, #000 24%, var(--color-dusk)); scrollbar-width: none; }
+  .field { background: rgb(9 7 26 / 0.6); border: 1px solid rgb(170 176 198 / 0.24); border-radius: 10px; padding: 0.5rem 0.75rem; width: 100%; color: var(--color-moon); }
   .field::placeholder { color: #8088a3; }
   .field:focus { outline: 2px solid var(--color-lavender); outline-offset: 0; }
   textarea.field { min-height: 6rem; resize: vertical; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; } }
-[data-effects="simple"] .glass, [data-effects="simple"] .panel { backdrop-filter: none; background: #161c2e; }
+[data-effects="simple"] .glass, [data-effects="simple"] .panel { background: color-mix(in srgb, var(--color-lavender) 10%, var(--color-dusk)); }
 [data-effects="simple"] * { animation: none !important; transition: none !important; }
 .textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial; transform-origin: 0 0; z-index: 1; --min-font-size: 1; --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size)); --min-font-size-inv: calc(1 / var(--min-font-size)); }
 .textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
