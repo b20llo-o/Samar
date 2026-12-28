@@ -54,7 +54,9 @@ npm run preview
 npm run deploy
 ```
 
-قيم `NEXT_PUBLIC_*` تُقرأ وقت البناء. أما المفتاح السري فيُحفظ في Cloudflare:
+أو من دون جهازك: اربط المستودع من لوحة Cloudflare (Workers & Pages ← Create application ← GitHub)، واجعل اسم المشروع `samar`، وأمر البناء `npx opennextjs-cloudflare build`، وأمر النشر `npx opennextjs-cloudflare deploy`. بعدها يُنشر كل تعديل يُرفع إلى الفرع الأساسي تلقائيًا.
+
+قيم `NEXT_PUBLIC_*` تُقرأ وقت البناء من `.env.production`، وهي عامة. إن نسخت المشروع فضع قيم مشروعك فيه. أما المفتاح السري فيُحفظ في Cloudflare:
 
 ```bash
 npx wrangler secret put ANTHROPIC_API_KEY
